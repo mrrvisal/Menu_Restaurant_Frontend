@@ -132,7 +132,7 @@ async function onGoogleCredential(credential) {
     // Google accounts are created & verified instantly, so go straight to the app
     await auth.loginWithGoogle(credential);
     if (auth.isSuperAdmin) router.push("/super-admin");
-    else router.push("/dashboard");
+    else router.push("/dashboard?tab=foods");
   } catch (err) {
     errorMsg.value = err.response?.data?.error || i18n.t.generic_error;
   } finally {

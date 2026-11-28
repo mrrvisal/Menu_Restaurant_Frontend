@@ -98,7 +98,7 @@ async function onGoogleCredential(credential) {
   try {
     await auth.loginWithGoogle(credential);
     if (auth.isSuperAdmin) router.push("/super-admin");
-    else router.push("/dashboard");
+    else router.push("/dashboard?tab=foods");
   } catch (err) {
     errorMsg.value = err.response?.data?.error || i18n.t.error;
     if (err.response?.data?.code === "super_admin_use_dedicated_route") {

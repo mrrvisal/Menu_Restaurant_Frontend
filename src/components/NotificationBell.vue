@@ -1,14 +1,14 @@
 <!-- Real-time notification center button and dropdown panel -->
 <template>
   <div class="nb-wrap" ref="wrapEl">
-    <button class="nb-btn" :class="{ 'nb-ring': ringing }" @click.stop="open = !open"
+    <button type="button" class="nb-btn" :class="{ 'nb-ring': ringing }" @click.stop="open = !open"
       :title="t.notifications || 'Notifications'" :aria-label="t.notifications || 'Notifications'" :aria-haspopup="true"
       :aria-expanded="open">
       <AppIcon name="bell" :size="16" />
-      <span v-if="store.unreadCount" class="nb-badge">{{
-        store.unreadCount > 9 ? "9+" : store.unreadCount
-        }}</span>
     </button>
+    <span v-if="store.unreadCount" class="nb-badge">{{
+      store.unreadCount > 9 ? "9+" : store.unreadCount
+      }}</span>
 
     <Transition name="fade">
       <div v-if="open" class="nb-panel">
@@ -200,6 +200,7 @@ function timeAgo(iso) {
   position: relative;
   display: inline-flex;
   align-items: center;
+  z-index: 30;
 }
 
 .nb-btn {
@@ -228,10 +229,15 @@ function timeAgo(iso) {
 /* Unread badge */
 .nb-badge {
   position: absolute;
+  z-index: 31;
   top: -4px;
   right: -4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: 17px;
   height: 17px;
+  box-sizing: border-box;
   padding: 0 4px;
   border-radius: 9px;
   background: var(--red, #ef4444);
@@ -239,7 +245,7 @@ function timeAgo(iso) {
   color: #fff;
   font-size: 9px;
   font-weight: 700;
-  line-height: 13px;
+  line-height: 1;
   text-align: center;
   pointer-events: none;
 }

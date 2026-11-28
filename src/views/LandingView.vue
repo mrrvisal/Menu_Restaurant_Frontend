@@ -27,6 +27,9 @@
       <!-- FAQ -->
       <LandingFaq />
 
+      <!-- PRICING -->
+      <LandingPricing />
+
       <!-- CTA -->
       <LandingCta />
     </main>
@@ -59,6 +62,7 @@ import AppLoader from "@/components/AppLoader.vue";
 import { useScrollSpy } from "@/composables/useScrollSpy";
 import { useScrollToTop } from "@/composables/useScrollToTop";
 import { useTopFade } from "@/composables/useTopFade";
+import LandingPricing from "@/components/landing/LandingPricing.vue";
 
 // Three.js is heavy (~500 kB) — load the WebGL background as its own async chunk
 // so the landing page content paints first and the 3D scene fades in when ready.

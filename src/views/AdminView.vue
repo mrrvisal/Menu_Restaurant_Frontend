@@ -94,6 +94,15 @@
           <AppIcon name="image" :size="18" />
           <span>{{ i18n.t.menu_studio || "Menu Studio" }}</span>
         </button>
+        <!-- Subscription — manage owner subscription plan -->
+        <button class="nav-i" :class="{ active: adminTab === 'subscription' }" @click="
+          adminTab = 'subscription';
+          showMobile = false;
+        ">
+          <AppIcon name="money-bag" :size="18" />
+          <span>{{ i18n.t.subscription || "Subscription" }}</span>
+        </button>
+
         <!-- Kitchen Display System — opens on its own (wall) screen -->
         <button class="nav-i" @click="openKds">
           <AppIcon name="chef" :size="18" />
@@ -129,7 +138,9 @@
                   ? i18n.t.categories
                   : adminTab === "reports"
                     ? i18n.t.reports || "Reports"
-                    : i18n.t.orders
+                    : adminTab === "subscription"
+                      ? i18n.t.subscription || "Subscription"
+                      : i18n.t.orders
             }}
           </h1>
         </div>
@@ -371,14 +382,14 @@
           </button>
         </div>
         <div v-else-if="foods.menusLoading" class="skeleton-block menu-skeleton" aria-hidden="true"></div>
-        <template v-else-if="!foods.menus.length">
+        <!-- <template v-else-if="!foods.menus.length">
           <div class="menustrip-empty">
             <span>{{ i18n.t.need_menu || "សូមបង្កើតមីនុយជាមុន" }}</span>
             <button class="btn btn-primary btn-sm" :disabled="menuCreating" @click="ensureDefaultMenu()">
               {{ menuCreating ? i18n.t.loading : (i18n.t.create_menu || "បង្កើតមីនុយ") }}
             </button>
           </div>
-        </template>
+        </template> -->
         <template v-else>
           <div class="menu-single">
             <span class="menu-single-name">{{ i18n.t.default_menu }}</span>
@@ -608,6 +619,8 @@
         :status-icon="statusIcon"
         :status-label="statusLabel"
       />
+
+      <SubscriptionView v-if="adminTab === 'subscription'" embedded />
     </main>
 
     <!-- ═══════ MODALS ═══════ -->
@@ -1574,6 +1587,7 @@ import ButtonLoader from "@/components/ButtonLoader.vue";
 import { fetchCalls } from "@/composables/useAdminCalls";
 import AdminReportsSection from "@/components/admin/AdminReportsSection.vue";
 import AdminSettingsModal from "@/components/admin/AdminSettingsModal.vue";
+import SubscriptionView from "@/views/SubscriptionView.vue";
 import { useThemeStore } from "@/stores/theme";
 import { useNotificationsStore } from "@/stores/notifications";
 import { useCurrencyStore } from "@/stores/currency";
@@ -3160,7 +3174,8 @@ onUnmounted(() => {
 
 /* ─── MAIN ─── */
 .main {
-  padding: 0px 32px 60px;
+  padding: 0px 0px 60px;
+  /* padding: 0px 32px 60px; */
   /* max-width: 1320px; */
   width: 100%;
   min-width: 0;
@@ -4004,7 +4019,7 @@ onUnmounted(() => {
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
-  margin: 20px 0 10px;
+  margin: 20px 0px 10px;
   padding: 10px 14px;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -4157,7 +4172,7 @@ onUnmounted(() => {
   grid-template-columns: auto minmax(100px, 1fr) auto;
   align-items: center;
   gap: 10px;
-  width: 100%;
+  /* width: 100%; */
   margin-bottom: 10px;
   padding: 10px;
   border: 1px solid var(--border-green, var(--border, #e2e8f0));
@@ -4309,6 +4324,7 @@ onUnmounted(() => {
   border-radius: 10px;
   padding: 12px 14px;
   transition: all 0.2s ease;
+  box-shadow: 0 2px 6px var(--primary-glow);
 }
 
 .cat-c:hover {
@@ -5325,6 +5341,7 @@ onUnmounted(() => {
   max-height: 90vh;
   overflow-y: auto;
 }
+
 
 .sheet-h {
   display: flex;
@@ -6497,7 +6514,8 @@ onUnmounted(() => {
   }
 
   .main {
-    padding: 0px 24px 50px;
+    padding: 0px 0px 50px;
+    /* padding: 0px 24px 50px; */
   }
 }
 
@@ -6553,7 +6571,8 @@ onUnmounted(() => {
   }
 
   .main {
-    padding: 12px 14px 32px;
+    padding: 12px 0px 32px;
+    /* padding: 12px 14px 32px; */
     /* reduced horizontal padding, tighter bottom */
   }
 
@@ -6794,7 +6813,8 @@ onUnmounted(() => {
   }
 
   .main {
-    padding: 10px 10px 24px;
+    padding: 10px 0px 24px;
+    /* padding: 10px 10px 24px; */
     /* reduced from 12px 10px 32px */
   }
 
@@ -6850,6 +6870,7 @@ onUnmounted(() => {
     border-radius: 10px;
     /* reduced from 12px */
   }
+
 
   .sheet-h {
     padding: 12px 14px;
@@ -7003,7 +7024,8 @@ onUnmounted(() => {
   }
 
   .main {
-    padding: 8px 6px 20px;
+    padding: 8px 0px 20px;
+    /* padding: 8px 6px 20px; */
     /* reduced from 10px 10px 24px */
   }
 
@@ -7214,10 +7236,6 @@ onUnmounted(() => {
     grid-template-columns: 1fr;
     gap: 0;
   }
-
-  .main {
-    padding: 0px 16px 40px;
-  }
 }
 
 @media (max-width: 420px) {
@@ -7232,6 +7250,64 @@ onUnmounted(() => {
 
   .rep-panel {
     padding: 14px;
+  }
+}
+
+.hdr, .bar, .grid, .metrics, .dashboard-filter, .cat-grid {
+  padding-left: 32px;
+  padding-right: 32px;
+}
+
+.menustrip, .dashboard-chart-panel, .calls-strip, .food-selection-toolbar {
+  margin-left: 32px;
+  margin-right: 32px;
+}
+
+@media (max-width: 1024px) {
+  .hdr, .bar, .grid, .metrics, .dashboard-filter, .cat-grid {
+  padding-left: 24px;
+  padding-right: 24px;
+  }
+
+  .menustrip, .dashboard-chart-panel, .calls-strip, .food-selection-toolbar {
+  margin-left: 24px;
+  margin-right: 24px;
+  }
+}
+
+@media (max-width: 900px) {
+  .hdr, .bar, .grid, .metrics, .dashboard-filter, .cat-grid {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .menustrip, .dashboard-chart-panel, .calls-strip, .food-selection-toolbar {
+    margin-left: 14px;
+    margin-right: 14px;
+  }
+}
+
+@media (max-width: 480px) {
+  .hdr, .bar, .grid, .metrics, .dashboard-filter, .cat-grid {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .menustrip, .dashboard-chart-panel, .calls-strip, .food-selection-toolbar {
+    margin-left: 10px;
+    margin-right: 10px;
+  }
+}
+
+@media (max-width: 380px) {
+  .hdr, .bar, .grid, .metrics, .dashboard-filter, .cat-grid {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+
+  .menustrip, .dashboard-chart-panel, .calls-strip, .food-selection-toolbar {
+    margin-left: 6px;
+    margin-right: 6px;
   }
 }
 </style>

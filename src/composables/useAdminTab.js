@@ -9,7 +9,7 @@
 import { ref, watch } from "vue";
 import router from "@/router";
 
-export const VALID_TABS = ["dashboard", "foods", "categories", "orders", "reports"];
+export const VALID_TABS = ["dashboard", "foods", "categories", "orders", "reports", "subscription"];
 export const adminTab = ref("dashboard");
 
 watch(adminTab, (tab) => {

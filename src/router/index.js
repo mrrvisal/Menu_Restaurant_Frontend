@@ -46,6 +46,12 @@ const routes = [
     component: () => import("@/views/GoogleAuthCallback.vue"),
   },
   {
+    path: "/subscription",
+    name: "Subscription",
+    component: () => import("@/views/SubscriptionView.vue"),
+    meta: { requiresAuth: true },
+  },
+  {
     path: "/menu",
     name: "MenuPublic",
     component: () => import("@/views/MenuView.vue"),

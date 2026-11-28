@@ -244,6 +244,8 @@ const searchDateModel = computed({
 <style scoped>
 .orders-skeleton {
   margin-bottom: 16px;
+  padding-left: 32px;
+  padding-right: 32px;
 }
 
 .order-skeleton {
@@ -314,6 +316,8 @@ const searchDateModel = computed({
   display: flex;
   flex-direction: column;
   gap: 16px;
+  padding-left: 32px;
+  padding-right: 32px;
 }
 
 .day-section {
@@ -391,6 +395,8 @@ const searchDateModel = computed({
 
 .orders-bar .bar-acts {
   width: 100%;
+  padding-left: 32px;
+  padding-right: 32px;
 }
 
 .orders-bar .bar-refresh {
@@ -712,6 +718,34 @@ const searchDateModel = computed({
   * {
     transition: none !important;
     animation: none !important;
+  }
+}
+
+@media (max-width: 1024px) {
+  .orders-skeleton, .order-days, .orders-bar .bar-acts {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+}
+
+@media (max-width: 900px) {
+  .orders-skeleton, .order-days, .orders-bar .bar-acts {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+}
+
+@media (max-width: 480px) {
+  .orders-skeleton, .order-days, .orders-bar .bar-acts {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+}
+
+@media (max-width: 380px) {
+  .orders-skeleton, .order-days, .orders-bar .bar-acts {
+    padding-left: 6px;
+    padding-right: 6px;
   }
 }
 </style>

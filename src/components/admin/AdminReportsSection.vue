@@ -439,6 +439,8 @@ const reportFormatModel = computed({
   display: grid;
   grid-template-columns: minmax(250px, 300px) 1fr;
   gap: 16px;
+  padding-left: 32px;
+  padding-right: 32px;
   align-items: start;
   margin-bottom: 16px;
 }
@@ -785,13 +787,31 @@ const reportFormatModel = computed({
   }
 }
 
+@media (max-width: 1024px) {
+  .rep-top {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+}
+
 @media (max-width: 900px) {
   .rep-two {
     grid-template-columns: 1fr;
     gap: 0;
   }
+  .rep-top {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
 }
 
+@media (max-width: 480px) {
+  .rep-top {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+}
+  
 @media (max-width: 420px) {
   .rep-cards {
     grid-template-columns: 1fr;
@@ -804,6 +824,13 @@ const reportFormatModel = computed({
 
   .rep-panel {
     padding: 14px;
+  }
+}
+
+@media (max-width: 380px) {
+  .rep-top {
+    padding-left: 6px;
+    padding-right: 6px;
   }
 }
 
