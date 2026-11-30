@@ -268,6 +268,33 @@
 
       <!-- Dashboard overview -->
       <template v-if="adminTab === 'dashboard'">
+      <section v-if="auth.restaurantId" class="public-menu-card" aria-labelledby="public-menu-title">
+        <div class="public-menu-heading">
+          <div class="public-menu-icon">
+            <AppIcon name="link" :size="18" />
+          </div>
+          <div class="public-menu-copy">
+            <h2 id="public-menu-title">{{ i18n.t.guest_menu_experience }}</h2>
+            <p>{{ i18n.t.preview_desc }}</p>
+          </div>
+        </div>
+        <div class="public-menu-actions">
+          <a class="public-menu-url" :href="previewMenuUrl" target="_blank" rel="noopener noreferrer">
+            {{ previewMenuUrl }}
+          </a>
+          <button type="button" class="public-menu-btn public-menu-copy-btn" @click="copyPreviewLink">
+            <AppIcon :name="previewLinkCopied ? 'check-circle' : 'copy'" :size="16" />
+            {{ previewLinkCopied ? i18n.t.link_copied : i18n.t.copy_link }}
+          </button>
+          <button type="button" class="public-menu-btn public-menu-open-btn" @click="openPreview">
+            <AppIcon name="eye" :size="16" />
+            {{ i18n.t.open_menu }}
+          </button>
+        </div>
+        <p v-if="previewLinkError" class="public-menu-error" role="alert">
+          {{ i18n.t.share_copy_failed }}
+        </p>
+      </section>
       <div class="metrics">
         <div class="metric metric-teal">
           <div class="metric-icon mi-teal">
@@ -504,11 +531,45 @@
             {{ i18n.t.add_food }}
           </button>
         </div>
-        <div v-else class="grid">
-          <FoodCard v-for="food in foods.foods" :key="food.id" :food="food" is-admin
-            :selectable="selectingFoods" :selected="selectedFoodIds.includes(Number(food.id))"
-            @select="toggleFoodSelection" @delete="confirmDel($event)" @toggle-status="foods.toggleStatus($event)"
-            @detail="openFoodDetail($event)" />
+        <div v-else class="food-grid-wrap">
+          <p v-if="foodOrderError" class="food-order-notice error" role="alert">
+            {{ i18n.t[foodOrderError] }}
+          </p>
+          <draggable
+            v-model="foods.foods"
+            item-key="id"
+            class="grid food-reorder-grid"
+            handle=".food-drag-handle"
+            filter=".card-select-btn, .card-delete-btn, .status-toggle-btn"
+            :prevent-on-filter="false"
+            :disabled="!canReorderFoods || foodOrderSaving"
+            :animation="150"
+            easing="cubic-bezier(0.2, 0.8, 0.2, 1)"
+            :swap-threshold="0.5"
+            :delay="50"
+            :delay-on-touch-only="true"
+            :touch-start-threshold="3"
+            ghost-class="food-ghost"
+            chosen-class="food-chosen"
+            drag-class="food-dragging"
+            @start="beginFoodReorder"
+            @end="saveFoodOrder"
+          >
+            <template #item="{ element: food }">
+              <FoodCard
+                :key="food.id"
+                :food="food"
+                is-admin
+                :selectable="selectingFoods"
+                :selected="selectedFoodIds.includes(Number(food.id))"
+                :reorderable="canReorderFoods"
+                @select="toggleFoodSelection"
+                @delete="confirmDel($event)"
+                @toggle-status="foods.toggleStatus($event)"
+                @detail="openFoodDetail($event)"
+              />
+            </template>
+          </draggable>
         </div>
       </template>
 
@@ -543,24 +604,58 @@
           </svg>
           <p>{{ i18n.t.no_data }}</p>
         </div>
-        <div v-else class="cat-grid">
-          <div v-for="cat in foods.categories" :key="cat.id" class="cat-c">
-            <span class="cat-n">{{ cat.label_km }}</span>
-            <div class="cat-acts">
-              <button class="ic ic-sm" aria-label="Edit category" @click="openCatForm(cat)">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                </svg>
-              </button>
-              <button class="ic ic-sm ic-red" aria-label="Delete category" @click="confirmDelCat(cat)">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                  <polyline points="3 6 5 6 21 6" />
-                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                </svg>
-              </button>
-            </div>
-          </div>
+        <div v-else class="cat-grid-wrap">
+          <p v-if="catOrderError" class="cat-order-error" role="alert">{{ catOrderError }}</p>
+          <draggable
+            v-model="foods.categories"
+            item-key="id"
+            class="cat-grid"
+            handle=".cat-drag-handle"
+            filter=".cat-acts"
+            :prevent-on-filter="false"
+            :disabled="catOrderSaving"
+            :animation="180"
+            :delay="120"
+            :delay-on-touch-only="true"
+            :touch-start-threshold="4"
+            ghost-class="cat-ghost"
+            chosen-class="cat-chosen"
+            drag-class="cat-dragging"
+            @start="beginCategoryReorder"
+            @end="saveCategoryOrder"
+          >
+            <template #item="{ element: cat }">
+              <div class="cat-c">
+                <span class="cat-leading">
+                  <span class="cat-drag-handle" :aria-label="i18n.t.category_drag_handle" role="img">
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                      <circle cx="5" cy="3" r="1.2" />
+                      <circle cx="11" cy="3" r="1.2" />
+                      <circle cx="5" cy="8" r="1.2" />
+                      <circle cx="11" cy="8" r="1.2" />
+                      <circle cx="5" cy="13" r="1.2" />
+                      <circle cx="11" cy="13" r="1.2" />
+                    </svg>
+                  </span>
+                  <span class="cat-n">{{ cat.label_km }}</span>
+                </span>
+                <div class="cat-acts">
+                  <button class="ic ic-sm" aria-label="Edit category" @click="openCatForm(cat)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                    </svg>
+                  </button>
+                  <button class="ic ic-sm ic-red" aria-label="Delete category" @click="confirmDelCat(cat)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                      <polyline points="3 6 5 6 21 6" />
+                      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </template>
+          </draggable>
         </div>
       </template>
 
@@ -1569,6 +1664,7 @@
 
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from "vue";
+import draggable from "vuedraggable";
 import { useRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 import { useFoodsStore } from "@/stores/foods";
@@ -1596,7 +1692,7 @@ import {
   enablePush,
   disablePush,
 } from "@/utils/pushNotifications";
-import { buildShareLinks } from "@/utils/share.mjs";
+import { buildShareLinks, copyToClipboard } from "@/utils/share.mjs";
 import { usePwaInstall } from "@/utils/pwaInstall";
 import { useInstallUi } from "@/composables/useInstallUi";
 import { useAdminTab } from "@/composables/useAdminTab";
@@ -1624,8 +1720,8 @@ const currencyStore = useCurrencyStore();
 // State + actions live in @/composables/useAdmin* (verbatim extracts).
 // Singleton refs: the sidebar, the SSE stream and every tab share one source.
 const { adminTab } = useAdminTab();
-const { curCat, searchQ, showForm, editingFood, deletingFood, deletingFoodSubmitting, menuCreating, selectedFoodIds, selectingFoods, transferringFoods, transferAction, transferRestaurantId, transferMenuId, transferSubmitting, load, openAdd, confirmDel, doDelete, toggleFoodSelection, toggleSelectAll, openTransfer, destinationChanged, doTransfer } = useAdminFoods();
-const { showCatForm, editingCat, catSubmitting, catSuccess, catErrors, catLabelKm, deletingCat, deletingCatSubmitting, openCatForm, submitCategory, confirmDelCat, doDeleteCat } = useAdminCategories();
+const { curCat, searchQ, showForm, editingFood, deletingFood, deletingFoodSubmitting, menuCreating, selectedFoodIds, selectingFoods, transferringFoods, transferAction, transferRestaurantId, transferMenuId, transferSubmitting, foodOrderSaving, foodOrderError, load, beginFoodReorder, saveFoodOrder, resetFoodOrderState, openAdd, confirmDel, doDelete, toggleFoodSelection, toggleSelectAll, openTransfer, destinationChanged, doTransfer } = useAdminFoods();
+const { showCatForm, editingCat, catSubmitting, catSuccess, catErrors, catLabelKm, deletingCat, deletingCatSubmitting, catOrderSaving, catOrderError, openCatForm, submitCategory, confirmDelCat, doDeleteCat, beginCategoryReorder, saveCategoryOrder } = useAdminCategories();
 const { orders, ordersLoading, fetchOrders, updateOrderStatus, expandedDays, toggleDay, orderSections, dayLabel, searchDate, searchActive, searchDateOrders, clearDateSearch, scheduleNewDayCheck, stopNewDayCheck } = useAdminOrders();
 const { stats, statsLoading, statsStartDate, statsEndDate, fetchStats } = useAdminStats();
 const dashboardPreset = ref("all");
@@ -1713,6 +1809,15 @@ const { showDevices, devicesList, devicesLoading, devicesError, devicesMsg, dele
 const { report, reportLoading, reportError, reportGroup, reportPreset, reportStartDate, reportEndDate, reportDataset, reportFormat, reportExporting, reportExportMsg, reportExportError, reportPresets, reportGroups, reportDatasets, reportFormats, applyReportPreset, openReports, fetchReport, exportReport, reportSeriesPoints, reportHourPoints, chartColor, fmtAxis, topItemWidth, tableBarWidth, statusBarWidth } = useAdminReports();
 const { connectOrderStream, disconnectOrderStream } = useAdminStream();
 const { showAddRestaurant, addRestaurantName, addRestaurantSubmitting, addRestaurantMsg, addRestaurantError, openAddRestaurant, submitAddRestaurant, onSwitchRestaurant, initForRestaurant, ensureDefaultMenu, refreshCurrentMenuSelection, loadCategories, syncRestaurantTheme, showDeleteRestaurant, deleteRestaurantConfirm, deleteRestaurantSubmitting, deleteRestaurantMsg, deleteRestaurantError, openDeleteRestaurant, submitDeleteRestaurant } = useAdminRestaurant();
+const canReorderFoods = computed(
+  () =>
+    !String(searchQ.value).trim() &&
+    !selectingFoods.value &&
+    selectedFoodIds.value.length === 0 &&
+    !foods.loading &&
+    !foods.error &&
+    !foodOrderSaving.value,
+);
 // ─── RESET ON EVERY MOUNT ──────────────────────────────────
 // The domain composables keep their state in module-level singletons so
 // every part of the dashboard shares it. The original view owned per-instance
@@ -1721,6 +1826,7 @@ const { showAddRestaurant, addRestaurantName, addRestaurantSubmitting, addRestau
 function resetSingletonState() {
   curCat.value = "";
   searchQ.value = "";
+  resetFoodOrderState();
   showForm.value = false;
   editingFood.value = null;
   deletingFood.value = null;
@@ -1835,6 +1941,7 @@ const isLinked = computed(() => auth.isTelegramLinked);
 const TELEGRAM_BOT_URL = "https://web.telegram.org/a/#8731785855";
 
 const previewLinkCopied = ref(false);
+const previewLinkError = ref(false);
 const previewMenuUrl = computed(() => {
   if (!auth.restaurantId) return "#";
   return `${window?.location?.origin || ""}/menu?restaurant_id=${auth.restaurantId
@@ -2441,17 +2548,20 @@ function formatDate(dateStr) {
     minute: "2-digit",
   });
 }
-function copyPreviewLink() {
-  if (!navigator.clipboard || previewMenuUrl.value === "#") return;
-  navigator.clipboard.writeText(previewMenuUrl.value);
-  previewLinkCopied.value = true;
-  setTimeout(() => {
-    previewLinkCopied.value = false;
-  }, 2000);
+async function copyPreviewLink() {
+  if (previewMenuUrl.value === "#") return;
+  previewLinkError.value = false;
+  previewLinkCopied.value = await copyToClipboard(previewMenuUrl.value);
+  previewLinkError.value = !previewLinkCopied.value;
+  if (previewLinkCopied.value) {
+    setTimeout(() => {
+      previewLinkCopied.value = false;
+    }, 2000);
+  }
 }
 function openPreview() {
   if (previewMenuUrl.value === "#") return;
-  window.open(previewMenuUrl.value, "_blank");
+  window.open(previewMenuUrl.value, "_blank", "noopener,noreferrer");
 }
 // Share sheet: the public menu link (preview card) to any platform
 function openShare() {
@@ -3577,7 +3687,156 @@ onUnmounted(() => {
   box-shadow: 0 2px 8px var(--primary-glow);
 }
 
-/* Metrics */
+/* Public menu link */
+.public-menu-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  margin-top: 12px;
+  margin-bottom: 12px;
+  padding: 18px 20px;
+  background: var(--surface);
+  border: 1px solid var(--border-green, var(--border));
+  /* box-shadow: 0 0px 5px var(--primary-glow); */
+  border-radius: 16px;
+  color: var(--text);
+}
+
+.public-menu-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.public-menu-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--surface-green, var(--surface));
+  color: var(--primary);
+}
+
+.public-menu-copy {
+  min-width: 0;
+}
+
+.public-menu-copy h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.public-menu-copy p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.public-menu-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.public-menu-url {
+  flex: 1 1 280px;
+  min-width: 0;
+  overflow: hidden;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-green, var(--surface));
+  color: var(--text);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.public-menu-url:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.public-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+
+.public-menu-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.public-menu-copy-btn {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary, #fff);
+}
+
+.public-menu-copy-btn:hover {
+  background: var(--primary-strong, var(--primary));
+  color: var(--on-primary, #fff);
+}
+
+.public-menu-error {
+  margin: -4px 0 0;
+  color: var(--danger, #dc2626);
+  font-size: 12px;
+}
+
+@media (max-width: 600px) {
+  .public-menu-card {
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .public-menu-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .public-menu-url {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .public-menu-btn {
+    padding: 0 10px;
+  }
+}
+
+@media (max-width: 380px) {
+  .public-menu-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .public-menu-url {
+    grid-column: auto;
+  }
+}
+
 @media (min-width: 1px) {
   .metrics {
     position: sticky;
@@ -4306,9 +4565,57 @@ onUnmounted(() => {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   gap: 12px;
+  padding-top: 5px;
+}
+
+.food-grid-wrap {
+  min-width: 0;
+}
+
+.food-order-notice {
+  margin: 0 0 10px;
+  color: var(--muted, #64736a);
+  font-size: 12px;
+}
+
+.food-order-notice.error {
+  color: var(--danger, #c62828);
+}
+
+.food-reorder-grid :deep(.food-ghost) {
+  border: 2px dashed var(--primary, #16a34a);
+  border-radius: var(--radius-card, 16px);
+  background: var(--surface-green, rgb(22 163 74 / 8%));
+  opacity: 0.5;
+}
+
+.food-reorder-grid :deep(.food-chosen) {
+  box-shadow: 0 8px 24px rgb(22 101 52 / 22%);
+  will-change: transform;
+}
+
+.food-reorder-grid :deep(.food-chosen:hover) {
+  transform: none;
+}
+
+.food-reorder-grid :deep(.food-dragging) {
+  opacity: 0.98;
 }
 
 /* Categories */
+.cat-grid-wrap {
+  min-width: 0;
+}
+
+.cat-order-error {
+  margin: 0 0 8px;
+  font-size: 12px;
+}
+
+.cat-order-error {
+  color: var(--danger, #c62828);
+}
+
 .cat-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
@@ -4327,13 +4634,57 @@ onUnmounted(() => {
   box-shadow: 0 2px 6px var(--primary-glow);
 }
 
+.cat-leading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.cat-drag-handle {
+  display: grid;
+  place-items: center;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  color: var(--text-muted, #7a8580);
+  border-radius: 6px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.cat-drag-handle:active {
+  color: var(--primary-strong, var(--primary));
+  cursor: grabbing;
+}
+
 .cat-c:hover {
   /* no translateY: keeps every category card in line */
   border-color: var(--primary-strong, var(--primary));
   box-shadow: 0 2px 12px var(--primary-glow);
 }
 
+.cat-c.cat-ghost {
+  border: 1px dashed var(--primary-strong, var(--primary));
+  background: var(--primary-glow);
+  box-shadow: none;
+  opacity: 0.65;
+}
+
+.cat-c.cat-chosen {
+  border-color: var(--primary-strong, var(--primary));
+  box-shadow: 0 4px 16px var(--primary-glow-strong, var(--primary-glow));
+}
+
+.cat-dragging {
+  cursor: grabbing;
+}
+
 .cat-n {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 13px;
   font-weight: 600;
   color: var(--text);
@@ -7258,7 +7609,7 @@ onUnmounted(() => {
   padding-right: 32px;
 }
 
-.menustrip, .dashboard-chart-panel, .calls-strip, .food-selection-toolbar {
+.menustrip, .dashboard-chart-panel, .calls-strip, .food-selection-toolbar, .public-menu-card {
   margin-left: 32px;
   margin-right: 32px;
 }
@@ -7269,7 +7620,7 @@ onUnmounted(() => {
   padding-right: 24px;
   }
 
-  .menustrip, .dashboard-chart-panel, .calls-strip, .food-selection-toolbar {
+  .menustrip, .dashboard-chart-panel, .calls-strip, .food-selection-toolbar, .public-menu-card {
   margin-left: 24px;
   margin-right: 24px;
   }
@@ -7281,7 +7632,7 @@ onUnmounted(() => {
     padding-right: 14px;
   }
 
-  .menustrip, .dashboard-chart-panel, .calls-strip, .food-selection-toolbar {
+  .menustrip, .dashboard-chart-panel, .calls-strip, .food-selection-toolbar, .public-menu-card {
     margin-left: 14px;
     margin-right: 14px;
   }
@@ -7293,7 +7644,7 @@ onUnmounted(() => {
     padding-right: 10px;
   }
 
-  .menustrip, .dashboard-chart-panel, .calls-strip, .food-selection-toolbar {
+  .menustrip, .dashboard-chart-panel, .calls-strip, .food-selection-toolbar, .public-menu-card {
     margin-left: 10px;
     margin-right: 10px;
   }
@@ -7305,7 +7656,7 @@ onUnmounted(() => {
     padding-right: 6px;
   }
 
-  .menustrip, .dashboard-chart-panel, .calls-strip, .food-selection-toolbar {
+  .menustrip, .dashboard-chart-panel, .calls-strip, .food-selection-toolbar, .public-menu-card {
     margin-left: 6px;
     margin-right: 6px;
   }

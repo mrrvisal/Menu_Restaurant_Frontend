@@ -17,6 +17,8 @@
             @click="$emit('update:activeSection', 'demo-menu')">{{ i18n.t.menu }}</a>
           <a href="#how-it-works" class="nav-link" :class="{ active: activeSection === 'how-it-works' }"
             @click="$emit('update:activeSection', 'how-it-works')">{{ i18n.t.how_it_works }}</a>
+          <a href="#pricing" class="nav-link" :class="{ active: activeSection === 'pricing' }"
+            @click="$emit('update:activeSection', 'pricing')">{{ i18n.t.pricing }}</a>
         </div>
 
         <div class="nav-links">
@@ -61,6 +63,8 @@
             @click="$emit('update:activeSection', 'demo-menu'); $emit('update:mobileOpen', false)">{{ i18n.t.menu }}</a>
           <a href="#how-it-works" class="mobile-link" :class="{ active: activeSection === 'how-it-works' }"
             @click="$emit('update:activeSection', 'how-it-works'); $emit('update:mobileOpen', false)">{{ i18n.t.how_it_works }}</a>
+          <a href="#pricing" class="mobile-link" :class="{ active: activeSection === 'pricing' }"
+            @click="$emit('update:activeSection', 'pricing'); $emit('update:mobileOpen', false)">{{ i18n.t.pricing }}</a>
           <router-link to="/login" class="mobile-btn" @click="$emit('update:mobileOpen', false)">{{ i18n.t.login }}</router-link>
           <router-link to="/register" class="mobile-btn mobile-btn-solid btn-show-register-reverse"
             @click="$emit('update:mobileOpen', false)">{{ i18n.t.get_started }}</router-link>
@@ -249,6 +253,13 @@ defineEmits(["update:activeSection", "update:mobileOpen"]);
   border-radius: 2px;
   transition: 0.2s;
 }
+
+@media (max-width: 1000px) {
+  .nav-link {
+    display: none;
+  }
+}
+
 
 @media (max-width: 820px) {
 

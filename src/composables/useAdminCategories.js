@@ -4,9 +4,11 @@
 import { ref } from "vue";
 import { useFoodsStore } from "@/stores/foods";
 import { useI18nStore } from "@/stores/i18n";
+import { useAuthStore } from "@/stores/auth";
 
 const foods = useFoodsStore();
 const i18n = useI18nStore();
+const auth = useAuthStore();
 
 const showCatForm = ref(false);
 const editingCat = ref(null);
@@ -16,6 +18,71 @@ const catErrors = ref("");
 const catLabelKm = ref("");
 const deletingCat = ref(null);
 const deletingCatSubmitting = ref(false);
+const catOrderSaving = ref(false);
+const catOrderError = ref("");
+let categoryOrderSnapshot = null;
+let categoryOrderContext = null;
+
+function beginCategoryReorder() {
+  categoryOrderSnapshot = foods.categories.slice();
+  categoryOrderContext = {
+    restaurantId: Number(auth.restaurantId),
+    menuId: auth.currentMenuId,
+  };
+  catOrderError.value = "";
+}
+
+async function saveCategoryOrder() {
+  if (!categoryOrderSnapshot) return;
+  const previousOrder = categoryOrderSnapshot;
+  const context = categoryOrderContext;
+  categoryOrderSnapshot = null;
+  categoryOrderContext = null;
+
+  const categoryIds = foods.categories.map((category) => Number(category.id));
+  if (
+    previousOrder.every(
+      (category, index) => Number(category.id) === categoryIds[index],
+    )
+  ) {
+    return;
+  }
+
+  catOrderSaving.value = true;
+  catOrderError.value = "";
+  try {
+    await foods.reorderCategories(
+      categoryIds,
+      context.restaurantId,
+      context.menuId,
+    );
+  } catch (err) {
+    const sameContext =
+      Number(auth.restaurantId) === context.restaurantId &&
+      auth.currentMenuId === context.menuId;
+    const currentById = new Map(
+      foods.categories.map((category) => [Number(category.id), category]),
+    );
+    if (sameContext) {
+      if (
+        currentById.size === previousOrder.length &&
+        previousOrder.every((category) =>
+          currentById.has(Number(category.id)),
+        )
+      ) {
+        foods.categories = previousOrder.map((category) =>
+          currentById.get(Number(category.id)),
+        );
+      }
+      catOrderError.value =
+        err.response?.data?.error || i18n.t.category_order_failed;
+    } else {
+      console.error("Could not save category order:", err);
+    }
+  } finally {
+    catOrderSaving.value = false;
+  }
+}
 
 function openCatForm(cat = null) {
   editingCat.value = cat;
@@ -85,9 +152,13 @@ export function useAdminCategories() {
     catLabelKm,
     deletingCat,
     deletingCatSubmitting,
+    catOrderSaving,
+    catOrderError,
     openCatForm,
     submitCategory,
     confirmDelCat,
     doDeleteCat,
+    beginCategoryReorder,
+    saveCategoryOrder,
   };
 }

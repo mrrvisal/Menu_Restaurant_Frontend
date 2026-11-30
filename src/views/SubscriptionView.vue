@@ -2,7 +2,42 @@
   <main class="sub-page" :class="{ embedded: props.embedded }">
     <div class="sub-inner">
       <p v-if="error" class="notice error-notice" role="alert">{{ error }}</p>
-      <p v-if="pageLoading" class="loading-message" role="status">{{ i18n.t.sub_loading }}</p>
+      <div
+        v-if="paymentTracking"
+        class="notice pending-payment-notice"
+        :class="{ 'has-error': Boolean(pollError) }"
+        :role="pollError ? 'alert' : 'status'"
+      >
+        <span>{{ pollErrorMessage || i18n.t.sub_payment_tracked }}</span>
+        <!-- <button
+          v-if="pollError"
+          type="button"
+          class="payment-inline-retry"
+          @click="checkPaymentAgain"
+        >
+          {{ i18n.t.sub_check_again }}
+        </button> -->
+      </div>
+      <p v-if="pendingPayment?.status === 'review'" class="notice payment-review-notice" role="alert">
+        {{ i18n.t.sub_payment_review }}
+      </p>
+      <div v-if="pageLoading" class="subscription-loading" role="status" :aria-label="i18n.t.sub_loading" aria-busy="true">
+        <div class="subscription-current-skeleton">
+          <span class="subscription-skeleton skeleton-current-label"></span>
+          <span class="subscription-skeleton skeleton-current-value"></span>
+          <span class="subscription-skeleton skeleton-current-expiry"></span>
+        </div>
+        <div class="plans-grid subscription-skeleton-grid" aria-hidden="true">
+          <article v-for="plan in 3" :key="plan" class="plan-card subscription-plan-skeleton">
+            <span class="subscription-skeleton skeleton-plan-title"></span>
+            <span class="subscription-skeleton skeleton-plan-price"></span>
+            <span class="subscription-skeleton skeleton-plan-feature"></span>
+            <span class="subscription-skeleton skeleton-plan-feature"></span>
+            <span class="subscription-skeleton skeleton-plan-feature skeleton-plan-feature-short"></span>
+            <span class="subscription-skeleton skeleton-plan-button"></span>
+          </article>
+        </div>
+      </div>
 
       <template v-else>
         <section v-if="current" class="current-card" aria-label="Current subscription">
@@ -35,7 +70,14 @@
             <button
               class="choose-btn"
               :class="{ secondary: plan.price === 0 }"
-              :disabled="Boolean(loadingPlanId) || isCurrentPlan(plan) || isFreePlanBlocked(plan)"
+              :disabled="
+                Boolean(loadingPlanId) ||
+                paymentTracking ||
+                paymentNeedsReview ||
+                bakongDailyLimitReached ||
+                isCurrentPlan(plan) ||
+                isFreePlanBlocked(plan)
+              "
               @click="choose(plan)"
             >
               {{ buttonLabel(plan) }}
@@ -46,7 +88,7 @@
     </div>
 
     <div
-      v-if="qr"
+      v-if="paymentTracking && paymentModalOpen"
       class="qr-modal"
       role="dialog"
       aria-modal="true"
@@ -57,8 +99,6 @@
           class="modal-close"
           type="button"
           :aria-label="i18n.t.sub_close_payment"
-          :disabled="closingPayment"
-          :aria-busy="closingPayment"
           @click="closeQr"
         >
           ×
@@ -96,23 +136,16 @@
           <div v-else class="qr-expired" role="status" aria-live="polite">
             {{ i18n.t.sub_checking_after_expiry }}
           </div>
-          <!-- <div
-            v-if="pollError"
-            class="payment-poll-feedback"
-            role="alert"
-          >
-            <p>{{ pollError }}</p>
+          <div v-if="pollError" class="payment-poll-feedback" role="alert">
+            <p>{{ pollErrorMessage }}</p>
             <button type="button" @click="checkPaymentAgain">
               {{ i18n.t.sub_check_again }}
             </button>
           </div>
           <p v-else-if="!qrExpired" class="payment-status" role="status" aria-live="polite">
             {{ statusMessage }}
-          </p> -->
+          </p>
           <div class="payment-footer">
-            <p v-if="closeError" class="qr-download-error" role="alert">
-              {{ closeError }}
-            </p>
             <p
               v-if="expiresAt && !qrExpired"
               class="expiry-note qr-countdown"
@@ -161,22 +194,25 @@ const props = defineProps({
 });
 
 const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const PAYMENT_TTL_MS = 3 * 60 * 1000;
 const auth = useAuthStore();
 const i18n = useI18nStore();
 const theme = useThemeStore();
 
 const plans = ref([]);
 const current = ref(null);
+const pendingPayment = ref(null);
 const pageLoading = ref(true);
 const loadingPlanId = ref("");
 const error = ref("");
-const qr = ref("");
+const paymentTracking = ref(false);
+const paymentNeedsReview = ref(false);
+const bakongDailyLimitReached = ref(false);
+const paymentModalOpen = ref(false);
 const qrImg = ref("");
 const qrBoxElement = ref(null);
 const qrDownloadError = ref("");
 const qrDownloadLoading = ref(false);
-const closeError = ref("");
-const closingPayment = ref(false);
 const amount = ref(0);
 const currency = ref("USD");
 const merchantName = ref("Digital Menu");
@@ -200,13 +236,27 @@ const celebrationPieces = Array.from({ length: 22 }, (_, index) => ({
   color: celebrationColors[index % celebrationColors.length],
   rotation: `${(index * 67) % 360}deg`,
 }));
+const paymentStatusErrorKeys = {
+  BAKONG_NOT_CONFIGURED: "sub_bakong_not_configured",
+  BAKONG_TOKEN_REJECTED: "sub_bakong_token_rejected",
+  BAKONG_API_URL_INVALID: "sub_bakong_api_url_invalid",
+  BAKONG_DAILY_LIMIT_EXCEEDED: "sub_bakong_daily_limit",
+  BAKONG_PAYMENT_UNAVAILABLE: "sub_bakong_payment_unavailable",
+  UNKNOWN: "sub_status_error",
+};
 
 const statusMessage = computed(() => {
   if (pollStatus.value === "PAID") return i18n.t.sub_payment_confirmed;
   if (pollStatus.value === "CANCELLED") return i18n.t.sub_payment_cancelled;
-  if (qr.value && countdownSeconds.value === 0) return i18n.t.sub_checking_after_expiry;
+  if (pollStatus.value === "REVIEW") return i18n.t.sub_payment_review;
+  if (paymentTracking.value && countdownSeconds.value === 0) return i18n.t.sub_checking_after_expiry;
   if (pollStatus.value === "EXPIRED") return i18n.t.sub_payment_expired;
   return i18n.t.sub_waiting_payment;
+});
+
+const pollErrorMessage = computed(() => {
+  const translationKey = paymentStatusErrorKeys[pollError.value];
+  return translationKey ? i18n.t[translationKey] : pollError.value;
 });
 
 const countdownText = computed(() => {
@@ -242,6 +292,9 @@ function isFreePlanBlocked(plan) {
 function buttonLabel(plan) {
   if (isCurrentPlan(plan)) return i18n.t.sub_current_plan;
   if (isFreePlanBlocked(plan)) return i18n.t.sub_paid_plan_active;
+  if (bakongDailyLimitReached.value) return i18n.t.sub_bakong_daily_limit_short;
+  if (paymentNeedsReview.value) return i18n.t.sub_payment_review_short;
+  if (paymentTracking.value) return i18n.t.sub_waiting_payment;
   if (loadingPlanId.value === plan.id) return i18n.t.sub_preparing_checkout;
   return plan.price === 0 ? i18n.t.sub_choose_free : i18n.t.sub_subscribe;
 }
@@ -257,12 +310,8 @@ function planName(planId) {
 
 function featureName(planId, feature) {
   if (i18n.locale === "km") {
-    const featureMap = {
-      free: i18n.t.sub_feature_free,
-      basic: i18n.t.sub_feature_basic,
-      pro: i18n.t.sub_feature_pro,
-    };
-    return featureMap[planId]?.find((item) => item.en === feature)?.km || feature;
+    const featureMap = i18n.t[`sub_feature_${planId}`];
+    return featureMap?.find((item) => item.en === feature)?.km || feature;
   }
   return feature;
 }
@@ -298,6 +347,11 @@ async function load() {
     ]);
     plans.value = plansResponse.data;
     current.value = mineResponse.data.subscription;
+    pendingPayment.value = mineResponse.data.pendingPayment || null;
+    paymentNeedsReview.value = pendingPayment.value?.status === "review";
+    bakongDailyLimitReached.value =
+      pendingPayment.value?.last_check_error === "BAKONG_DAILY_LIMIT_EXCEEDED";
+    resumePendingPayment(pendingPayment.value);
   } catch (err) {
     error.value = getApiErrorMessage(err, i18n.t.sub_load_error);
   } finally {
@@ -306,6 +360,7 @@ async function load() {
 }
 
 async function choose(plan) {
+  if (paymentTracking.value || bakongDailyLimitReached.value) return;
   loadingPlanId.value = plan.id;
   error.value = "";
   try {
@@ -319,7 +374,8 @@ async function choose(plan) {
       return;
     }
 
-    qr.value = response.data.qr;
+    paymentTracking.value = true;
+    paymentModalOpen.value = true;
     qrImg.value = response.data.qrImage;
     amount.value = response.data.amount;
     currency.value = response.data.currency || "USD";
@@ -334,6 +390,16 @@ async function choose(plan) {
     startCountdown();
     startPolling();
   } catch (err) {
+    const checkoutCode = err.response?.data?.code;
+    if (checkoutCode === "BAKONG_DAILY_LIMIT_EXCEEDED") {
+      bakongDailyLimitReached.value = true;
+      error.value = i18n.t.sub_bakong_daily_limit;
+      return;
+    }
+    if (checkoutCode === "PAYMENT_PENDING" || checkoutCode === "PAYMENT_REVIEW") {
+      await load();
+      return;
+    }
     error.value = getApiErrorMessage(err, i18n.t.sub_checkout_error);
   } finally {
     loadingPlanId.value = "";
@@ -341,17 +407,24 @@ async function choose(plan) {
 }
 
 async function checkPaymentStatus() {
-  if (!md5Hash.value || !qr.value) return;
+  if (!md5Hash.value || !paymentTracking.value) return;
   const paymentHash = md5Hash.value;
   try {
     const response = await axios.get(
       `${API_BASE}/api/subscriptions/status/${encodeURIComponent(paymentHash)}`,
       { headers: authHeaders() },
     );
-    if (!qr.value || md5Hash.value !== paymentHash) return;
+    if (!paymentTracking.value || md5Hash.value !== paymentHash) return;
+    bakongDailyLimitReached.value = false;
     pollStatus.value = response.data.status;
+    if (pollStatus.value === "REVIEW") {
+      pendingPayment.value = response.data.subscription || pendingPayment.value;
+      paymentNeedsReview.value = true;
+      stopCountdown();
+      paymentModalOpen.value = false;
+    }
     if (pollStatus.value === "EXPIRED") {
-      closeQr();
+      resetPaymentModal();
       return;
     }
     if (pollStatus.value === "CANCELLED") {
@@ -363,29 +436,41 @@ async function checkPaymentStatus() {
     if (pollStatus.value === "PAID") {
       stopCountdown();
       stopPolling();
+      paymentModalOpen.value = true;
       paymentSucceeded.value = true;
       current.value = response.data.subscription;
-      successCloseTimer = setTimeout(closeQr, 3000);
+      pendingPayment.value = null;
+      paymentNeedsReview.value = false;
+      if (successCloseTimer) clearTimeout(successCloseTimer);
+      successCloseTimer = setTimeout(resetPaymentModal, 3000);
       return;
     }
   } catch (err) {
-    if (!qr.value || md5Hash.value !== paymentHash) return;
+    if (!paymentTracking.value || md5Hash.value !== paymentHash) return;
     const responseData = err.response?.data;
     pollRetryable.value = responseData?.retryable !== false;
-    pollError.value =
-      responseData?.code === "BAKONG_DAILY_LIMIT_EXCEEDED"
-        ? i18n.t.sub_bakong_daily_limit
-        : getApiErrorMessage(err, i18n.t.sub_status_error);
+    if (responseData?.code === "BAKONG_DAILY_LIMIT_EXCEEDED") {
+      bakongDailyLimitReached.value = true;
+    }
+    pollError.value = paymentStatusErrorKeys[responseData?.code] ? responseData.code : "UNKNOWN";
+    if (bakongDailyLimitReached.value) stopPolling();
   }
 
-  if (!qr.value || md5Hash.value !== paymentHash) return;
+  if (!paymentTracking.value || md5Hash.value !== paymentHash) return;
   if (
-    qr.value &&
+    !bakongDailyLimitReached.value &&
+    paymentTracking.value &&
     (pollStatus.value === "UNPAID" ||
+      pollStatus.value === "REVIEW" ||
       (pollStatus.value === "EXPIRED" && countdownSeconds.value === 0) ||
       (pollError.value && pollRetryable.value))
   ) {
-    const delay = pollStatus.value === "EXPIRED" ? 60000 : pollError.value ? 30000 : 15000;
+    const delay =
+      pollStatus.value === "EXPIRED" || pollStatus.value === "REVIEW"
+        ? 60000
+        : pollError.value
+          ? 30000
+          : 15000;
     pollTimer = setTimeout(checkPaymentStatus, delay);
   }
 }
@@ -396,11 +481,39 @@ function startPolling() {
 }
 
 function checkPaymentAgain() {
-  if (!qr.value) return;
+  if (!paymentTracking.value) return;
   stopPolling();
   pollError.value = "";
   pollRetryable.value = true;
   void checkPaymentStatus();
+}
+
+function resumePendingPayment(subscription) {
+  if (
+    !["pending", "expired", "cancelled", "review"].includes(subscription?.status) ||
+    subscription.expires_at ||
+    !subscription.bakong_md5 ||
+    paymentTracking.value
+  ) {
+    return;
+  }
+
+  const createdAt = new Date(subscription.created_at).getTime();
+  expiresAt.value = Number.isFinite(createdAt)
+    ? new Date(createdAt + PAYMENT_TTL_MS).toISOString()
+    : "";
+  paymentTracking.value = true;
+  paymentModalOpen.value = false;
+  md5Hash.value = subscription.bakong_md5;
+  amount.value = Number(subscription.amount) || 0;
+  currency.value = subscription.currency || "USD";
+  pollStatus.value = "UNPAID";
+  paymentSucceeded.value = false;
+  qrExpired.value = false;
+  pollError.value = "";
+  pollRetryable.value = true;
+  startCountdown();
+  startPolling();
 }
 
 function stopPolling() {
@@ -419,7 +532,10 @@ function updateCountdown() {
 
   countdownSeconds.value = Math.max(0, Math.ceil((expires - Date.now()) / 1000));
   if (countdownSeconds.value === 0) {
-    closeQr();
+    qrExpired.value = true;
+    paymentModalOpen.value = false;
+    stopCountdown();
+    void checkPaymentStatus();
   }
 }
 
@@ -488,50 +604,7 @@ async function downloadPaymentQr() {
 }
 
 async function closeQr() {
-  if (!qr.value || closingPayment.value) return;
-
-  const shouldCancelPending =
-    md5Hash.value &&
-    !paymentSucceeded.value &&
-    pollStatus.value !== "PAID" &&
-    pollStatus.value !== "EXPIRED" &&
-    countdownSeconds.value > 0;
-
-  if (shouldCancelPending) {
-    closingPayment.value = true;
-    closeError.value = "";
-    stopPolling();
-    stopCountdown();
-    try {
-      const response = await axios.post(
-        `${API_BASE}/api/subscriptions/cancel/${encodeURIComponent(md5Hash.value)}`,
-        {},
-        { headers: authHeaders() },
-      );
-      if (response.data.status === "PAID") {
-        pollStatus.value = "PAID";
-        paymentSucceeded.value = true;
-        current.value = response.data.subscription;
-        if (successCloseTimer) clearTimeout(successCloseTimer);
-        successCloseTimer = setTimeout(closeQr, 3000);
-        return;
-      }
-      if (response.data.status !== "CANCELLED" && response.data.status !== "EXPIRED") {
-        throw new Error("The checkout cancellation was not confirmed");
-      }
-    } catch (err) {
-      closeError.value = getApiErrorMessage(err, i18n.t.sub_cancel_error);
-      if (!paymentSucceeded.value && qr.value) {
-        if (countdownSeconds.value > 0) startCountdown();
-        startPolling();
-      }
-      return;
-    } finally {
-      closingPayment.value = false;
-    }
-  }
-
-  resetPaymentModal();
+  paymentModalOpen.value = false;
 }
 
 function resetPaymentModal() {
@@ -541,7 +614,8 @@ function resetPaymentModal() {
     clearTimeout(successCloseTimer);
     successCloseTimer = null;
   }
-  qr.value = "";
+  paymentModalOpen.value = false;
+  paymentTracking.value = false;
   qrImg.value = "";
   currency.value = "USD";
   merchantName.value = "Digital Menu";
@@ -550,7 +624,6 @@ function resetPaymentModal() {
   paymentSucceeded.value = false;
   qrExpired.value = false;
   pollError.value = "";
-  closeError.value = "";
 }
 
 onMounted(() => {
@@ -628,19 +701,118 @@ h1 {
   font-size: 16px;
 }
 
-.loading-message {
-  padding: 32px;
-  color: var(--muted, #64736a);
-  text-align: center;
+.subscription-current-skeleton {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 57px;
+  margin: 0 32px 24px;
+  padding: 16px 20px;
+  border: 1px solid var(--border-green, var(--border, #d5ead9));
+  border-radius: 14px;
+  background: var(--surface-green, #eff8f0);
+}
+
+.subscription-skeleton {
+  display: block;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #e8edf0 25%, #f5f7f8 37%, #e8edf0 63%);
+  background-size: 400% 100%;
+  animation: subscription-skeleton-shimmer 1.4s ease infinite;
+}
+
+.skeleton-current-label {
+  width: 120px;
+  height: 13px;
+}
+
+.skeleton-current-value {
+  width: 96px;
+  height: 18px;
+}
+
+.skeleton-current-expiry {
+  width: 130px;
+  height: 13px;
+  margin-left: auto;
+}
+
+.subscription-plan-skeleton {
+  min-height: 300px;
+}
+
+.skeleton-plan-title {
+  width: 55%;
+  height: 22px;
+}
+
+.skeleton-plan-price {
+  width: 72%;
+  height: 42px;
+  margin: 18px 0 28px;
+}
+
+.skeleton-plan-feature {
+  width: 100%;
+  height: 14px;
+  margin-bottom: 14px;
+}
+
+.skeleton-plan-feature-short {
+  width: 68%;
+}
+
+.skeleton-plan-button {
+  width: 100%;
+  height: 44px;
+  margin-top: auto;
+  border-radius: 10px;
+}
+
+@keyframes subscription-skeleton-shimmer {
+  to {
+    background-position: -100% 0;
+  }
 }
 
 .notice {
-  margin: 0 0 22px;
+  margin: 0 32px 22px;
   padding: 13px 16px;
   border-radius: 12px;
 }
 
 .error-notice {
+  color: #991b1b;
+  background: #fef2f2;
+}
+
+.payment-review-notice {
+  color: #854d0e;
+  background: #fefce8;
+}
+
+.pending-payment-notice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  color: #14532d;
+  background: #f0fdf4;
+}
+
+.payment-inline-retry {
+  flex: 0 0 auto;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.pending-payment-notice.has-error {
   color: #991b1b;
   background: #fef2f2;
 }
@@ -654,6 +826,12 @@ h1 {
   border: 1px solid var(--border-green, var(--border, #d5ead9));
   border-radius: 14px;
   background: var(--surface-green, #eff8f0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .subscription-skeleton {
+    animation: none;
+  }
 }
 
 .current-card > div {
@@ -1203,6 +1381,10 @@ h1 {
     margin-left: 24px;
     margin-right: 24px;
   }
+  .subscription-current-skeleton, .notice {
+    margin-left: 24px;
+    margin-right: 24px;
+  }
   .plans-grid {
     padding-left: 24px;
     padding-right: 24px;
@@ -1255,6 +1437,10 @@ h1 {
     margin-left: 14px;
     margin-right: 14px;
   }
+  .subscription-current-skeleton, .notice {
+    margin-left: 14px;
+    margin-right: 14px;
+  }
   .plans-grid {
     padding-left: 14px;
     padding-right: 14px;
@@ -1297,6 +1483,10 @@ h1 {
     margin-left: 10px;
     margin-right: 10px;
   }
+  .subscription-current-skeleton, .notice {
+    margin-left: 10px;
+    margin-right: 10px;
+  }
   .plans-grid {
     padding-left: 10px;
     padding-right: 10px;
@@ -1330,6 +1520,10 @@ h1 {
   }
 
   .current-card {
+    margin-left: 6px;
+    margin-right: 6px;
+  }
+  .subscription-current-skeleton, .notice {
     margin-left: 6px;
     margin-right: 6px;
   }

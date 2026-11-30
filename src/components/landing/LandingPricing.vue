@@ -52,9 +52,49 @@ import { useI18nStore } from "@/stores/i18n";
 const i18n = useI18nStore();
 
 const plans = [
-  { id: "free", name: "Free", price: 0, features: ["1 restaurant", "Basic menu", "QR codes"] },
-  { id: "basic", name: "Basic", price: 5, features: ["Up to 3 restaurants", "All menu features", "Order tracking", "Priority support"] },
-  { id: "pro", name: "Pro", price: 15, features: ["Unlimited restaurants", "Advanced analytics", "Custom branding", "Dedicated support"] },
+  {
+    id: "free",
+    name: "Free",
+    price: 0,
+    features: [
+      "1 restaurant",
+      "10 products",
+      "2 categories",
+      "10 orders/month",
+      "Online Ordering",
+    ],
+  },
+  {
+    id: "basic",
+    name: "Basic",
+    price: 2.99,
+    features: [
+      "Up to 3 restaurants",
+      "30 products/restaurant",
+      "5 categories/restaurant",
+      "300 orders/month",
+      "Online Ordering",
+      "Analytics & Reports",
+      "Order tracking",
+    ],
+  },
+  {
+    id: "standard",
+    name: "Standard",
+    price: 4.99,
+    recommended: true,
+    features: [
+      "Unlimited restaurants",
+      "Unlimited products",
+      "Unlimited categories",
+      "Unlimited orders/month",
+      "Online Ordering",
+      "Analytics & Reports",
+      "Order tracking",
+      "Kitchen display system",
+      "Connect with Telegram Bot",
+    ],
+  },
 ];
 
 function featureName(planId, feature) {

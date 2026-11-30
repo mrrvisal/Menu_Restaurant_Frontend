@@ -21,6 +21,11 @@ export const transferringFoods = ref(false);
 export const transferAction = ref("move");
 export const transferRestaurantId = ref(null);
 export const transferMenuId = ref(null);
+export const foodOrderSaving = ref(false);
+export const foodOrderError = ref("");
+let foodOrderSnapshot = null;
+let foodOrderContext = null;
+let foodOrderRequestId = 0;
 
 // ─── MENU HANDLING (one menu per restaurant) ───────────────
 export const menuCreating = ref(false);
@@ -31,6 +36,89 @@ export async function load() {
   if (curCat.value) params.category = curCat.value;
   if (searchQ.value) params.search = searchQ.value;
   await foods.fetchFoods(params);
+}
+
+function beginFoodReorder(event) {
+  const categoryId = Number(event?.item?.dataset?.foodCategory);
+  if (!Number.isInteger(categoryId) || categoryId < 1) return;
+
+  foodOrderSnapshot = foods.foods.slice();
+  foodOrderContext = {
+    restaurantId: Number(auth.restaurantId),
+    menuId: Number(auth.currentMenuId) || null,
+    filterCategoryId: Number(curCat.value) || null,
+  };
+  foodOrderError.value = "";
+}
+
+async function saveFoodOrder() {
+  if (!foodOrderSnapshot) return;
+  const previousOrder = foodOrderSnapshot;
+  const context = foodOrderContext;
+  foodOrderSnapshot = null;
+  foodOrderContext = null;
+
+  const previousOrderForScope = context.filterCategoryId
+    ? previousOrder.filter(
+        (food) => Number(food.category) === context.filterCategoryId,
+      )
+    : previousOrder;
+  const currentOrderForScope = context.filterCategoryId
+    ? foods.foods.filter(
+        (food) => Number(food.category) === context.filterCategoryId,
+      )
+    : foods.foods;
+  const foodIds = currentOrderForScope.map((food) => Number(food.id));
+  if (
+    previousOrderForScope.every(
+      (food, index) => Number(food.id) === foodIds[index],
+    )
+  ) {
+    return;
+  }
+
+  const requestId = ++foodOrderRequestId;
+  foodOrderSaving.value = true;
+  foodOrderError.value = "";
+  try {
+    await foods.reorderFoods(
+      foodIds,
+      context.restaurantId,
+      context.menuId,
+      context.filterCategoryId,
+    );
+  } catch (err) {
+    const sameContext =
+      Number(auth.restaurantId) === context.restaurantId &&
+      (Number(auth.currentMenuId) || null) === context.menuId &&
+      (Number(curCat.value) || null) === context.filterCategoryId;
+    const currentById = new Map(
+      foods.foods.map((food) => [Number(food.id), food]),
+    );
+    if (sameContext) {
+      if (
+        currentById.size === previousOrder.length &&
+        previousOrder.every((food) => currentById.has(Number(food.id)))
+      ) {
+        foods.foods = previousOrder.map((food) =>
+          currentById.get(Number(food.id)),
+        );
+      }
+      foodOrderError.value = "food_order_failed";
+    } else {
+      console.error("Could not save food order:", err);
+    }
+  } finally {
+    if (requestId === foodOrderRequestId) foodOrderSaving.value = false;
+  }
+}
+
+function resetFoodOrderState() {
+  foodOrderRequestId++;
+  foodOrderSnapshot = null;
+  foodOrderContext = null;
+  foodOrderSaving.value = false;
+  foodOrderError.value = "";
 }
 
 function openAdd() {
@@ -121,7 +209,12 @@ export function useAdminFoods() {
     transferRestaurantId,
     transferMenuId,
     transferSubmitting,
+    foodOrderSaving,
+    foodOrderError,
     load,
+    beginFoodReorder,
+    saveFoodOrder,
+    resetFoodOrderState,
     openAdd,
     confirmDel,
     doDelete,

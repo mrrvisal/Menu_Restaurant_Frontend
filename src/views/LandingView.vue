@@ -24,11 +24,11 @@
       <!-- HOW IT WORKS -->
       <LandingSteps />
 
-      <!-- FAQ -->
-      <LandingFaq />
-
       <!-- PRICING -->
       <LandingPricing />
+
+      <!-- FAQ -->
+      <LandingFaq />
 
       <!-- CTA -->
       <LandingCta />

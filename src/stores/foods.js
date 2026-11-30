@@ -182,6 +182,16 @@ export const useFoodsStore = defineStore("foods", () => {
     if (idx !== -1) foods.value[idx].status = res.data.status;
   }
 
+  async function reorderFoods(foodIds, restaurantId, menuId, categoryId = null) {
+    const res = await axios.put(`${API_BASE_URL}/api/foods/reorder`, {
+      restaurant_id: restaurantId,
+      menu_id: menuId,
+      category_id: categoryId,
+      food_ids: foodIds,
+    });
+    return res.data;
+  }
+
   async function addCategory(data) {
     const id = activeRestaurantId();
     const res = await axios.post(`${API_BASE_URL}/api/categories`, {
@@ -190,6 +200,15 @@ export const useFoodsStore = defineStore("foods", () => {
       ...data,
     });
     categories.value.push(res.data);
+    return res.data;
+  }
+
+  async function reorderCategories(categoryIds, restaurantId, menuId = null) {
+    const res = await axios.put(`${API_BASE_URL}/api/categories/reorder`, {
+      restaurant_id: restaurantId,
+      menu_id: menuId,
+      category_ids: categoryIds,
+    });
     return res.data;
   }
 
@@ -247,10 +266,12 @@ export const useFoodsStore = defineStore("foods", () => {
     addFood,
     updateFood,
     toggleStatus,
+    reorderFoods,
     deleteFood,
     deleteFoods,
     transferFoods,
     addCategory,
+    reorderCategories,
     updateCategory,
     deleteCategory,
   };

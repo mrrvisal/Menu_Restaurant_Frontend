@@ -1,12 +1,12 @@
 import { ref } from "vue";
 
 // ─── SCROLL-SPY: navbar "stands on" the section being viewed ──
-// Tracks which landing section (#features / #demo-menu / #how-it-works)
+// Tracks which landing section (#features / #demo-menu / #how-it-works / #pricing)
 // is currently in view and highlights its navbar link. The section is
 // also stored in the URL hash, so a page refresh (or a shared link)
 // restores the exact same position instead of jumping back to the hero.
 export function useScrollSpy() {
-  const SECTION_IDS = ["features", "demo-menu", "how-it-works"];
+  const SECTION_IDS = ["features", "demo-menu", "how-it-works", "pricing"];
   const activeSection = ref("");
 
   function updateActiveSection() {

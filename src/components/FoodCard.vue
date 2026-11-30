@@ -1,9 +1,34 @@
 <template>
-  <div class="food-card" :class="{ 'is-selected': selected }" @click="$emit('detail', food)">
+  <div
+    class="food-card"
+    :class="{ 'is-selected': selected }"
+    :data-food-category="food.category"
+    @click="$emit('detail', food)"
+  >
     <!-- Admin selection checkbox -->
     <button v-if="isAdmin && selectable" class="card-select-btn" :class="{ checked: selected }"
       :aria-label="selected ? i18n.t.cancel_selection : i18n.t.select" @click.stop="$emit('select', food.id)">
       <span v-if="selected">✓</span>
+    </button>
+
+    <button
+      v-if="isAdmin"
+      class="food-drag-handle"
+      :class="{ 'selection-mode': selectable }"
+      type="button"
+      :disabled="!reorderable"
+      :aria-label="i18n.t.food_drag_handle"
+      :title="i18n.t.food_drag_handle"
+      @click.stop
+    >
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+        <circle cx="5" cy="3" r="1.2" />
+        <circle cx="11" cy="3" r="1.2" />
+        <circle cx="5" cy="8" r="1.2" />
+        <circle cx="11" cy="8" r="1.2" />
+        <circle cx="5" cy="13" r="1.2" />
+        <circle cx="11" cy="13" r="1.2" />
+      </svg>
     </button>
 
     <!-- Admin delete button -->
@@ -76,6 +101,7 @@ const props = defineProps({
   cartQty: { type: Number, default: 0 },
   selectable: { type: Boolean, default: false },
   selected: { type: Boolean, default: false },
+  reorderable: { type: Boolean, default: false },
 });
 
 defineEmits(['detail', 'delete', 'toggle-status', 'add-cart', 'select']);
@@ -400,5 +426,42 @@ function getCategoryEmoji(category) {
 .card-select-btn.checked {
   background: var(--primary, #16a34a);
   border-color: var(--primary, #16a34a);
+}
+
+.food-drag-handle {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 12;
+  display: grid;
+  width: 27px;
+  height: 27px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 80%);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 92%);
+  color: var(--primary-dark, #205333);
+  cursor: grab;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 18%);
+  touch-action: none;
+}
+
+.food-drag-handle:active:not(:disabled) {
+  cursor: grabbing;
+}
+
+.food-drag-handle.selection-mode {
+  left: 40px;
+}
+
+.food-drag-handle:disabled {
+  cursor: not-allowed;
+  opacity: 0.62;
+}
+
+.food-drag-handle:focus-visible {
+  outline: 2px solid var(--primary, #16a34a);
+  outline-offset: 2px;
 }
 </style>

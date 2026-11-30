@@ -38,7 +38,7 @@
 
     <!-- STICKY CONTROL BAR (tabs + search) -->
     <div class="control-bar">
-      <div class="tabs-wrap">
+      <div v-if="!initialized || availableMenuCategories.length" class="tabs-wrap">
         <div v-if="!initialized" class="tabs">
           <div v-for="n in 5" :key="n" class="sk tab-sk"></div>
         </div>
@@ -46,7 +46,7 @@
           <button class="tab" :class="{ active: !curCat }" @click="switchCategory(null)">
             <span class="tab-label">{{ i18n.t.all }}</span>
           </button>
-          <button v-for="cat in foods.categories" :key="cat.id" class="tab" :class="{ active: curCat === cat.id }"
+          <button v-for="cat in availableMenuCategories" :key="cat.id" class="tab" :class="{ active: curCat === cat.id }"
             @click="switchCategory(cat.id)">
             <span class="tab-label">{{ catLabel(cat) }}</span>
           </button>
@@ -178,6 +178,8 @@ const showCart = ref(false);
 const showCall = ref(false);
 const selectedFood = ref(null);
 const initialized = ref(false);
+const availableMenuCategoryIds = ref([]);
+const availableMenuCategoryNames = ref([]);
 const restaurantInfo = ref(null);
 
 // The owner's chosen theme color (restaurant.theme_color) drives the whole
@@ -300,6 +302,17 @@ onMounted(async () => {
   await loadRestaurant();
   currencyStore.setFrom(restaurantInfo.value);
   await load();
+  if (!foods.error) {
+    const availableFoods = foods.foods.filter(
+      (food) => food.status !== "unavailable",
+    );
+    availableMenuCategoryIds.value = availableFoods.map((food) =>
+      String(food.category),
+    );
+    availableMenuCategoryNames.value = availableFoods
+      .map((food) => String(food.category_name || "").trim().toLowerCase())
+      .filter(Boolean);
+  }
   initialized.value = true;
 });
 
@@ -418,6 +431,20 @@ let searchTimer = null;
 const filteredFoods = computed(() =>
   foods.foods.filter((food) => food.status !== "unavailable"),
 );
+const availableMenuCategories = computed(() => {
+  const categoryIds = new Set(availableMenuCategoryIds.value);
+  const categoryNames = new Set(availableMenuCategoryNames.value);
+  return foods.categories.filter((category) => {
+    const name = String(
+      category.label_km || category.label || category.name || "",
+    )
+      .trim()
+      .toLowerCase();
+    return (
+      categoryIds.has(String(category.id)) || (name && categoryNames.has(name))
+    );
+  });
+});
 const cartPreviewItems = computed(() => Object.values(cart.items).slice(0, 3));
 
 // Guests switch the whole page between Khmer and English. Category names use
