@@ -139,13 +139,19 @@
                 <p class="push-desc">
                   {{ i18n.t.order_tracking_desc || "When on, guests can open the tracking link to follow their order live. When off, guests cannot track orders." }}
                 </p>
+                <p v-if="!canUseOrderTracking" class="push-desc plan-lock-copy">
+                  {{ i18n.t.sub_order_tracking_requires_basic }}
+                  <button type="button" class="plan-lock-link" @click="emit('open-subscription')">
+                    {{ i18n.t.sub_view_plans }}
+                  </button>
+                </p>
                 <div class="push-row">
                   <span class="push-state" :class="orderTracking ? 'push-st-enabled' : 'push-st-disabled'">
                     <AppIcon v-if="orderTracking" name="check-circle" :size="12" />
                     {{ orderTracking ? (i18n.t.push_on || "On") : (i18n.t.push_off || "Off") }}
                   </span>
                   <button type="button" class="btn btn-sm" :class="orderTracking ? 'btn-ghost' : 'btn-g'"
-                    :disabled="trackingSubmitting" @click="toggleOrderTracking">
+                    :disabled="trackingSubmitting || (!canUseOrderTracking && !orderTracking)" @click="toggleOrderTracking">
                     {{
                       trackingSubmitting
                         ? i18n.t.loading
@@ -293,6 +299,7 @@ const props = defineProps([
   "saveCurrency",
   "currencySubmitting",
   "orderTracking",
+  "canUseOrderTracking",
   "trackingSubmitting",
   "trackingMsg",
   "trackingError",
@@ -319,6 +326,7 @@ const props = defineProps([
 const emit = defineEmits([
   "close",
   "add-restaurant",
+  "open-subscription",
   "update:settingsTab",
   "update:profileCurrency",
   "update:profileRate",
@@ -346,6 +354,7 @@ const {
   saveCurrency,
   currencySubmitting,
   orderTracking,
+  canUseOrderTracking,
   trackingSubmitting,
   trackingMsg,
   trackingError,
@@ -867,8 +876,16 @@ function close() {
 .push-desc {
   font-size: 11.5px;
   color: var(--text-light, #6a8f6a);
-  line-height: 1.5;
-  margin: 4px 0 10px;
+}
+
+.plan-lock-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary, #0f766e);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .push-row {

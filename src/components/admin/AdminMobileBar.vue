@@ -102,9 +102,9 @@ const { installEntryLabel, openInstall } = useInstallUi();
   }
 
   .mob-av {
-    width: 24px;
+    width: 30px;
     /* reduced from 28px */
-    height: 24px;
+    height: 30px;
     /* reduced from 28px */
     border-radius: 5px;
     /* reduced from 6px */

@@ -92,7 +92,7 @@ async function fetchOrders() {
     return;
   }
   try {
-    const res = await axios.get(`${API_BASE}/api/orders`, {
+    const res = await axios.get(`${API_BASE}/api/kds/orders`, {
       params: { restaurant_id: auth.restaurantId },
     });
     orders.value = res.data || [];
@@ -105,7 +105,7 @@ async function setStatus(order, status) {
   if (busyId.value) return;
   busyId.value = order.id;
   try {
-    await axios.patch(`${API_BASE}/api/orders/${order.id}/status`, { status });
+    await axios.patch(`${API_BASE}/api/kds/orders/${order.id}/status`, { status });
     // Optimistic update; the SSE order-status event confirms it too
     const idx = orders.value.findIndex((o) => o.id === order.id);
     if (idx !== -1) orders.value[idx].status = status;
@@ -113,7 +113,7 @@ async function setStatus(order, status) {
     // Refresh the order from server to get latest data (total, etc.)
     // This ensures currency formatting is correct after status change
     try {
-      const res = await axios.get(`${API_BASE}/api/orders/${order.id}`, {
+      const res = await axios.get(`${API_BASE}/api/kds/orders/${order.id}`, {
         params: { restaurant_id: auth.restaurantId },
       });
       if (res.data && idx !== -1) {
@@ -169,7 +169,7 @@ async function connect() {
     stream_token: streamToken,
     restaurant_id: String(auth.restaurantId),
   });
-  es = new EventSource(`${API_BASE}/api/orders/stream?${params.toString()}`);
+  es = new EventSource(`${API_BASE}/api/kds/stream?${params.toString()}`);
 
   es.addEventListener("connected", () => {
     connected.value = true;
@@ -192,7 +192,7 @@ async function connect() {
 
         // Refresh full order data from server to ensure money/total is correct
         try {
-          const res = await axios.get(`${API_BASE}/api/orders/${data.orderId}`, {
+          const res = await axios.get(`${API_BASE}/api/kds/orders/${data.orderId}`, {
             params: { restaurant_id: auth.restaurantId },
           });
           if (res.data) {

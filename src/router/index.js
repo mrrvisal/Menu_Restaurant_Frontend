@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
+import { useSubscriptionStore } from "@/stores/subscription";
 
 const routes = [
   {
@@ -57,6 +58,11 @@ const routes = [
     component: () => import("@/views/MenuView.vue"),
   },
   {
+    path: "/menu/:slug",
+    name: "MenuPublicSlug",
+    component: () => import("@/views/MenuView.vue"),
+  },
+  {
     path: "/demo",
     name: "DemoMenu",
     component: () => import("@/views/DemoMenuView.vue"),
@@ -110,7 +116,7 @@ const router = createRouter({
   routes,
 });
 
-router.beforeEach((to, from, next) => {
+router.beforeEach(async (to, from, next) => {
   const auth = useAuthStore();
 
   if (to.meta.requiresAuth && !auth.isLoggedIn) {
@@ -131,6 +137,24 @@ router.beforeEach((to, from, next) => {
 
   if (to.meta.requiresSuperAdmin && !auth.isSuperAdmin) {
     return next("/admin");
+  }
+
+  if (to.name === "Kds" && !auth.isSuperAdmin) {
+    const subscription = useSubscriptionStore();
+    try {
+      await subscription.load();
+    } catch {
+      return next({
+        path: "/subscription",
+        query: { feature: "kitchen_display" },
+      });
+    }
+    if (!subscription.canAccess("kitchen_display")) {
+      return next({
+        path: "/subscription",
+        query: { feature: "kitchen_display" },
+      });
+    }
   }
 
   next();

@@ -9,19 +9,25 @@
         </p>
       </div>
 
-      <div class="pricing-grid">
+      <div v-if="loading" class="pricing-state" role="status">
+        {{ i18n.t.sub_loading }}
+      </div>
+      <p v-else-if="loadError" class="pricing-state pricing-error" role="alert">
+        {{ i18n.t.sub_load_error }}
+      </p>
+      <div v-else class="pricing-grid">
         <div
           v-for="plan in plans"
           :key="plan.id"
           class="pricing-card"
-          :class="{ featured: plan.id === 'basic' }"
+          :class="{ featured: plan.recommended }"
         >
-          <div class="plan-badge" v-if="plan.id === 'basic'">{{ i18n.t.lp_popular }}</div>
+          <div class="plan-badge" v-if="plan.recommended">{{ i18n.t.lp_popular }}</div>
           <h3 class="plan-name">{{ i18n.t[`sub_plan_${plan.id}`] }}</h3>
           <div class="plan-price">
-            <span class="currency">$</span>
-            <span class="amount">{{ plan.price }}</span>
-            <span class="period" v-if="plan.price > 0">/ {{ i18n.t.lp_month }}</span>
+            <span class="currency">{{ plan.currency || "USD" }}</span>
+            <span class="amount">{{ formatPrice(plan.price) }}</span>
+            <span class="period" v-if="plan.periodDays > 0">/ {{ plan.periodDays }} {{ i18n.t.sub_days }}</span>
             <span class="period" v-else>{{ i18n.t.sub_forever }}</span>
           </div>
           <ul class="plan-features">
@@ -47,55 +53,32 @@
 </template>
 
 <script setup>
+import { onMounted, ref } from "vue";
+import axios from "axios";
 import { useI18nStore } from "@/stores/i18n";
 
 const i18n = useI18nStore();
+const API_BASE_URL = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const plans = ref([]);
+const loading = ref(true);
+const loadError = ref(false);
 
-const plans = [
-  {
-    id: "free",
-    name: "Free",
-    price: 0,
-    features: [
-      "1 restaurant",
-      "10 products",
-      "2 categories",
-      "10 orders/month",
-      "Online Ordering",
-    ],
-  },
-  {
-    id: "basic",
-    name: "Basic",
-    price: 2.99,
-    features: [
-      "Up to 3 restaurants",
-      "30 products/restaurant",
-      "5 categories/restaurant",
-      "300 orders/month",
-      "Online Ordering",
-      "Analytics & Reports",
-      "Order tracking",
-    ],
-  },
-  {
-    id: "standard",
-    name: "Standard",
-    price: 4.99,
-    recommended: true,
-    features: [
-      "Unlimited restaurants",
-      "Unlimited products",
-      "Unlimited categories",
-      "Unlimited orders/month",
-      "Online Ordering",
-      "Analytics & Reports",
-      "Order tracking",
-      "Kitchen display system",
-      "Connect with Telegram Bot",
-    ],
-  },
-];
+async function loadPlans() {
+  try {
+    const response = await axios.get(`${API_BASE_URL}/api/subscriptions/plans`);
+    if (!Array.isArray(response.data)) throw new Error("Invalid plan catalog response");
+    plans.value = response.data;
+  } catch (error) {
+    console.error("Could not load public subscription plans:", error.message);
+    loadError.value = true;
+  } finally {
+    loading.value = false;
+  }
+}
+
+function formatPrice(value) {
+  return Number(value).toFixed(2);
+}
 
 function featureName(planId, feature) {
   const featureMap = i18n.t[`sub_feature_${planId}`];
@@ -104,6 +87,8 @@ function featureName(planId, feature) {
   }
   return feature;
 }
+
+onMounted(loadPlans);
 </script>
 
 <style scoped>
@@ -119,6 +104,14 @@ function featureName(planId, feature) {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 20px;
+}
+.pricing-state {
+  padding: 28px;
+  color: var(--muted, #607466);
+  text-align: center;
+}
+.pricing-error {
+  color: var(--danger, #991b1b);
 }
 .pricing-card {
   position: relative;

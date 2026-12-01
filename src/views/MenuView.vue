@@ -271,15 +271,20 @@ onUnmounted(() => {
   }
 });
 
-const restaurantSlug = computed(() => route.query.slug || null);
+const restaurantSlug = computed(
+  () => route.params.slug || route.query.slug || null,
+);
 
 // Try to decrypt restaurant token if provided
 const encryptedToken = computed(() => route.query.rid || null);
 const restaurantId = ref(null);
 
 onMounted(async () => {
-  // If encrypted token provided, decrypt it first
-  if (encryptedToken.value) {
+  // Slug routes are canonical; legacy RID and numeric routes remain supported.
+  if (restaurantSlug.value) {
+    restaurantId.value = null;
+  } else if (encryptedToken.value) {
+    // If encrypted token provided, decrypt it first
     try {
       const res = await axios.get(
         `${import.meta.env.VITE_API_URL}/api/qr/decrypt`,
@@ -337,12 +342,13 @@ const DEFAULT_LOGO =
 
 const shareable = computed(
   () =>
-    !!(route.query.rid || route.query.restaurant_id || restaurantInfo.value),
+    !!(route.params.slug || route.query.slug || route.query.rid || route.query.restaurant_id || restaurantInfo.value),
 );
 const shareLinks = computed(() =>
   buildShareLinks({
     rid: route.query.rid || null,
     restaurantId: restaurantId.value,
+    slug: restaurantSlug.value,
     table: tableFromQR.value,
   }),
 );
@@ -383,13 +389,15 @@ watch(
 async function loadRestaurant() {
   let merged = null;
 
-  // 1) Fetch fresh restaurant data from the public API (when we have an id).
-  if (restaurantId.value) {
+  // 1) Fetch fresh restaurant data from the public API by slug or legacy id.
+  if (restaurantSlug.value || restaurantId.value) {
     try {
+      const identifier = restaurantSlug.value || restaurantId.value;
       const res = await axios.get(
-        `${import.meta.env.VITE_API_URL}/api/restaurants/${restaurantId.value}`
+        `${import.meta.env.VITE_API_URL}/api/restaurants/${encodeURIComponent(identifier)}`
       );
       merged = res.data;
+      if (merged?.id) restaurantId.value = merged.id;
     } catch {
       // Public fetch failed (bad id / network) — fall back to cached/owner data
       merged = null;

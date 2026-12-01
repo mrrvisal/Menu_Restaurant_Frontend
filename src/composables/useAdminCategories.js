@@ -19,17 +19,16 @@ const catLabelKm = ref("");
 const deletingCat = ref(null);
 const deletingCatSubmitting = ref(false);
 const catOrderSaving = ref(false);
-const catOrderError = ref("");
 let categoryOrderSnapshot = null;
 let categoryOrderContext = null;
+let categoryOrderRequestId = 0;
 
 function beginCategoryReorder() {
   categoryOrderSnapshot = foods.categories.slice();
   categoryOrderContext = {
     restaurantId: Number(auth.restaurantId),
-    menuId: auth.currentMenuId,
+    menuId: Number(auth.currentMenuId) || null,
   };
-  catOrderError.value = "";
 }
 
 async function saveCategoryOrder() {
@@ -48,8 +47,8 @@ async function saveCategoryOrder() {
     return;
   }
 
+  const requestId = ++categoryOrderRequestId;
   catOrderSaving.value = true;
-  catOrderError.value = "";
   try {
     await foods.reorderCategories(
       categoryIds,
@@ -59,7 +58,7 @@ async function saveCategoryOrder() {
   } catch (err) {
     const sameContext =
       Number(auth.restaurantId) === context.restaurantId &&
-      auth.currentMenuId === context.menuId;
+      (Number(auth.currentMenuId) || null) === context.menuId;
     const currentById = new Map(
       foods.categories.map((category) => [Number(category.id), category]),
     );
@@ -74,14 +73,19 @@ async function saveCategoryOrder() {
           currentById.get(Number(category.id)),
         );
       }
-      catOrderError.value =
-        err.response?.data?.error || i18n.t.category_order_failed;
     } else {
       console.error("Could not save category order:", err);
     }
   } finally {
-    catOrderSaving.value = false;
+    if (requestId === categoryOrderRequestId) catOrderSaving.value = false;
   }
+}
+
+function resetCategoryOrderState() {
+  categoryOrderRequestId++;
+  categoryOrderSnapshot = null;
+  categoryOrderContext = null;
+  catOrderSaving.value = false;
 }
 
 function openCatForm(cat = null) {
@@ -153,12 +157,12 @@ export function useAdminCategories() {
     deletingCat,
     deletingCatSubmitting,
     catOrderSaving,
-    catOrderError,
     openCatForm,
     submitCategory,
     confirmDelCat,
     doDeleteCat,
     beginCategoryReorder,
     saveCategoryOrder,
+    resetCategoryOrderState,
   };
 }

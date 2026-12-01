@@ -24,25 +24,31 @@ export function shareCardBase() {
 
 // ─── URL Builders ──────────────────────────────────────────────────────────
 
-function menuParams({ rid, restaurantId, table }) {
+function menuParams({ rid, restaurantId, slug, table }) {
   const params = new URLSearchParams();
   if (rid) params.set("rid", String(rid));
+  else if (slug) params.set("slug", String(slug));
   else if (restaurantId) params.set("restaurant_id", String(restaurantId));
   if (table) params.set("table", String(table));
   return params;
 }
 
 // Direct SPA menu URL
-export function buildMenuUrl({ rid, restaurantId, table, origin } = {}) {
-  const base = `${(origin || window.location.origin || "").replace(/\/+$/, "")}/menu`;
+export function buildMenuUrl({ rid, restaurantId, slug, table, origin } = {}) {
+  const publicOrigin = String(
+    import.meta.env.VITE_PUBLIC_APP_URL || origin || window.location.origin || "",
+  ).replace(/\/+$/, "");
+  const base = slug
+    ? `${publicOrigin}/menu/${encodeURIComponent(String(slug).replace(/^\/+|\/+$/g, ""))}`
+    : `${publicOrigin}/menu`;
   const qs = menuParams({ rid, restaurantId, table }).toString();
   return qs ? `${base}?${qs}` : base;
 }
 
 // Generates both direct SPA URL and Open Graph preview share URL
-export function buildShareLinks({ rid, restaurantId, table } = {}) {
-  const spaUrl = buildMenuUrl({ rid, restaurantId, table });
-  const params = menuParams({ rid, restaurantId, table });
+export function buildShareLinks({ rid, restaurantId, slug, table } = {}) {
+  const spaUrl = buildMenuUrl({ rid, restaurantId, slug, table });
+  const params = menuParams({ rid, restaurantId, slug, table });
   const qs = params.toString();
   return {
     spaUrl,

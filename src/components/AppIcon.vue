@@ -123,6 +123,14 @@
     <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
     <path d="M7 11V7a5 5 0 0 1 10 0v4" />
   </svg>
+  <svg v-else-if="name === 'plan-crown'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+    stroke-linecap="round" stroke-linejoin="round" class="app-icon" :width="size" :height="size">
+    <path d="m3 7 5 4 4-7 4 7 5-4-2 12H5L3 7Z" />
+    <path d="M5 22h14" />
+    <circle cx="3" cy="6" r="1" />
+    <circle cx="12" cy="3" r="1" />
+    <circle cx="21" cy="6" r="1" />
+  </svg>
   <svg v-else-if="name === 'key'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
     stroke-linecap="round" stroke-linejoin="round" class="app-icon" :width="size" :height="size">
     <path

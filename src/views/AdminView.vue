@@ -1,6 +1,16 @@
 <!-- Admin dashboard management view -->
 <template>
-  <div class="root" :class="['layout-' + (sidebarPosition || 'left'), { 'nav-open': showMobile }]">
+  <div
+    class="root"
+    :class="[
+      'layout-' + (sidebarPosition || 'left'),
+      {
+        'nav-open': showMobile,
+        'sidebar-collapsed':
+          sidebarCollapsed && (sidebarPosition === 'left' || sidebarPosition === 'right'),
+      },
+    ]"
+  >
     <!-- ─── MOBILE BAR ─── -->
     <AdminMobileBar :restaurant-logo="restaurantLogo" :show-mobile="showMobile"
       @toggle-menu="showMobile = !showMobile" @logo-error="logoLoadError = true" />
@@ -21,6 +31,22 @@
               auth.restaurant?.name || "ភោជនីយដ្ឋាន"
               }}</span>
           </div>
+          <button
+            v-if="sidebarPosition === 'left' || sidebarPosition === 'right'"
+            type="button"
+            class="sidebar-collapse-btn"
+            :aria-label="sidebarCollapsed ? i18n.t.expand : i18n.t.collapse"
+            :title="sidebarCollapsed ? i18n.t.expand : i18n.t.collapse"
+            :aria-expanded="!sidebarCollapsed"
+            aria-controls="admin-sidebar"
+            @click="sidebarCollapsed = !sidebarCollapsed"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="2" />
+              <path d="M9 3v18" />
+            </svg>
+          </button>
         </div>
 
         <!-- Restaurant Switcher (one account may manage many restaurants) -->
@@ -29,15 +55,27 @@
             :options="auth.restaurants" option-value="id" option-label="name"
             @update:model-value="onSwitchRestaurant" />
         </div>
-        <button class="side-add-rest" @click="openAddRestaurant">
-          + {{ i18n.t.add_restaurant || "បន្ថែមភោជនីយដ្ឋាន" }}
+        <button
+          class="side-add-rest"
+          :aria-label="i18n.t.add_restaurant || 'Add restaurant'"
+          :title="i18n.t.add_restaurant || 'Add restaurant'"
+          @click="openAddRestaurant"
+        >
+          <AppIcon name="plus" :size="16" aria-hidden="true" />
+          <span>{{ i18n.t.add_restaurant || "បន្ថែមភោជនីយដ្ឋាន" }}</span>
         </button>
-        <button v-if="auth.restaurantId" class="side-del-rest" @click="openDeleteRestaurant">
+        <button
+          v-if="auth.restaurantId"
+          class="side-del-rest"
+          :aria-label="i18n.t.delete_restaurant || 'Delete restaurant'"
+          :title="i18n.t.delete_restaurant || 'Delete restaurant'"
+          @click="openDeleteRestaurant"
+        >
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
             <polyline points="3 6 5 6 21 6" />
             <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
           </svg>
-          {{ i18n.t.delete_restaurant || "លុបភោជនីយដ្ឋាន" }}
+          <span>{{ i18n.t.delete_restaurant || "លុបភោជនីយដ្ឋាន" }}</span>
         </button>
       </div>
 
@@ -82,12 +120,24 @@
             }}</span>
         </button>
         <!-- Sales reports — the screen owners judge the SaaS by -->
-        <button class="nav-i" :class="{ active: adminTab === 'reports' }" @click="
-          openReports();
-        showMobile = false;
-        ">
+        <button
+          class="nav-i"
+          :class="{ active: adminTab === 'reports' }"
+          :title="!subscription.canAccess('analytics') ? i18n.t.sub_feature_upgrade_description : undefined"
+          @click="
+            openReports();
+            showMobile = false;
+          "
+        >
           <AppIcon name="chart" :size="18" />
           <span>{{ i18n.t.reports || "Reports" }}</span>
+          <AppIcon
+            v-if="!subscription.canAccess('analytics')"
+            name="plan-crown"
+            :size="14"
+            class="nav-plan-lock"
+            aria-hidden="true"
+          />
         </button>
         <!-- Menu Studio — the menu as a printable / shareable image -->
         <button class="nav-i"  @click="openMenuStudio">
@@ -104,9 +154,20 @@
         </button>
 
         <!-- Kitchen Display System — opens on its own (wall) screen -->
-        <button class="nav-i" @click="openKds">
+        <button
+          class="nav-i"
+          :title="!subscription.canAccess('kitchen_display') ? i18n.t.sub_feature_upgrade_description : undefined"
+          @click="openKds"
+        >
           <AppIcon name="chef" :size="18" />
           <span>{{ i18n.t.kds || "KDS" }}</span>
+          <AppIcon
+            v-if="!subscription.canAccess('kitchen_display')"
+            name="plan-crown"
+            :size="14"
+            class="nav-plan-lock"
+            aria-hidden="true"
+          />
         </button>
       </nav>
 
@@ -279,9 +340,13 @@
           </div>
         </div>
         <div class="public-menu-actions">
-          <a class="public-menu-url" :href="previewMenuUrl" target="_blank" rel="noopener noreferrer">
-            {{ previewMenuUrl }}
-          </a>
+          <input
+            class="public-menu-url"
+            :value="previewMenuUrl"
+            readonly
+            :aria-label="i18n.t.menu_url"
+            @focus="($event.target)?.select?.()"
+          />
           <button type="button" class="public-menu-btn public-menu-copy-btn" @click="copyPreviewLink">
             <AppIcon :name="previewLinkCopied ? 'check-circle' : 'copy'" :size="16" />
             {{ previewLinkCopied ? i18n.t.link_copied : i18n.t.copy_link }}
@@ -605,11 +670,11 @@
           <p>{{ i18n.t.no_data }}</p>
         </div>
         <div v-else class="cat-grid-wrap">
-          <p v-if="catOrderError" class="cat-order-error" role="alert">{{ catOrderError }}</p>
           <draggable
             v-model="foods.categories"
             item-key="id"
             class="cat-grid"
+            :group="{ name: 'category-reorder', pull: false, put: false }"
             handle=".cat-drag-handle"
             filter=".cat-acts"
             :prevent-on-filter="false"
@@ -682,7 +747,7 @@
           :parse-items="parseItems"
       />
       <AdminReportsSection
-        v-if="adminTab === 'reports'"
+        v-if="adminTab === 'reports' && subscription.canAccess('analytics')"
         :report="report"
         :report-loading="reportLoading"
         :report-error="reportError"
@@ -714,6 +779,17 @@
         :status-icon="statusIcon"
         :status-label="statusLabel"
       />
+      <section
+        v-else-if="adminTab === 'reports'"
+        class="plan-feature-lock"
+        role="status"
+      >
+        <h2>{{ i18n.t.sub_analytics_requires_basic }}</h2>
+        <p>{{ i18n.t.sub_feature_upgrade_description }}</p>
+        <button type="button" class="btn btn-primary" @click="adminTab = 'subscription'">
+          {{ i18n.t.sub_view_plans }}
+        </button>
+      </section>
 
       <SubscriptionView v-if="adminTab === 'subscription'" embedded />
     </main>
@@ -1129,6 +1205,23 @@
             <div class="sheet-b">
               <div v-if="tgSuccess" class="msg msg-s">{{ tgSuccess }}</div>
               <div v-if="tgError" class="msg msg-e">{{ tgError }}</div>
+              <div v-if="!subscription.canAccess('telegram_bot')" class="tg-plan-lock">
+                <p>{{ i18n.t.sub_telegram_requires_standard }}</p>
+                <button
+                  type="button"
+                  class="btn btn-primary right"
+                  @click="showTelegramSettings = false; adminTab = 'subscription'"
+                >
+                  {{ i18n.t.sub_view_plans }}
+                </button>
+                <div v-if="isLinked" class="tg-linked">
+                  <span>{{ i18n.t.connected }}</span>
+                  <button class="btn btn-g" @click="tgUnlinkConfirm = true">
+                    {{ i18n.t.unlink || "Unlink" }}
+                  </button>
+                </div>
+              </div>
+              <template v-else>
               <div class="tg-c">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                   <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
@@ -1201,6 +1294,7 @@
               <div v-else class="tg-warn">
                 <AppIcon name="alert-circle" :size="14" /> {{ i18n.t.not_connected_yet }}
               </div>
+              </template>
             </div>
           </div>
         </div>
@@ -1534,6 +1628,7 @@
       :save-currency="saveCurrency"
       :currency-submitting="currencySubmitting"
       :order-tracking="orderTracking"
+      :can-use-order-tracking="subscription.canAccess('order_tracking')"
       :tracking-submitting="trackingSubmitting"
       :tracking-msg="trackingMsg"
       :tracking-error="trackingError"
@@ -1558,6 +1653,7 @@
       :save-account="saveAccount"
       @close="showSettings = false"
       @add-restaurant="openAddRestaurantFromSettings"
+      @open-subscription="showSettings = false; adminTab = 'subscription'"
     />
 
     <!-- ═══ INSTALL APP (PWA download for owners) ═══
@@ -1687,12 +1783,17 @@ import SubscriptionView from "@/views/SubscriptionView.vue";
 import { useThemeStore } from "@/stores/theme";
 import { useNotificationsStore } from "@/stores/notifications";
 import { useCurrencyStore } from "@/stores/currency";
+import { useSubscriptionStore } from "@/stores/subscription";
 import {
   getPushState,
   enablePush,
   disablePush,
 } from "@/utils/pushNotifications";
-import { buildShareLinks, copyToClipboard } from "@/utils/share.mjs";
+import {
+  buildMenuUrl,
+  buildShareLinks,
+  copyToClipboard,
+} from "@/utils/share.mjs";
 import { usePwaInstall } from "@/utils/pwaInstall";
 import { useInstallUi } from "@/composables/useInstallUi";
 import { useAdminTab } from "@/composables/useAdminTab";
@@ -1715,13 +1816,14 @@ const i18n = useI18nStore();
 const theme = useThemeStore();
 const notifications = useNotificationsStore();
 const currencyStore = useCurrencyStore();
+const subscription = useSubscriptionStore();
 
 // ─── DASHBOARD DOMAINS ─────────────────────────────────────
 // State + actions live in @/composables/useAdmin* (verbatim extracts).
 // Singleton refs: the sidebar, the SSE stream and every tab share one source.
 const { adminTab } = useAdminTab();
 const { curCat, searchQ, showForm, editingFood, deletingFood, deletingFoodSubmitting, menuCreating, selectedFoodIds, selectingFoods, transferringFoods, transferAction, transferRestaurantId, transferMenuId, transferSubmitting, foodOrderSaving, foodOrderError, load, beginFoodReorder, saveFoodOrder, resetFoodOrderState, openAdd, confirmDel, doDelete, toggleFoodSelection, toggleSelectAll, openTransfer, destinationChanged, doTransfer } = useAdminFoods();
-const { showCatForm, editingCat, catSubmitting, catSuccess, catErrors, catLabelKm, deletingCat, deletingCatSubmitting, catOrderSaving, catOrderError, openCatForm, submitCategory, confirmDelCat, doDeleteCat, beginCategoryReorder, saveCategoryOrder } = useAdminCategories();
+const { showCatForm, editingCat, catSubmitting, catSuccess, catErrors, catLabelKm, deletingCat, deletingCatSubmitting, catOrderSaving, openCatForm, submitCategory, confirmDelCat, doDeleteCat, beginCategoryReorder, saveCategoryOrder, resetCategoryOrderState } = useAdminCategories();
 const { orders, ordersLoading, fetchOrders, updateOrderStatus, expandedDays, toggleDay, orderSections, dayLabel, searchDate, searchActive, searchDateOrders, clearDateSearch, scheduleNewDayCheck, stopNewDayCheck } = useAdminOrders();
 const { stats, statsLoading, statsStartDate, statsEndDate, fetchStats } = useAdminStats();
 const dashboardPreset = ref("all");
@@ -1838,6 +1940,7 @@ function resetSingletonState() {
   catErrors.value = "";
   catLabelKm.value = "";
   deletingCat.value = null;
+  resetCategoryOrderState();
 
   showQR.value = false;
   qrTableNumber.value = "";
@@ -1890,6 +1993,7 @@ resetSingletonState();
 
 const loggingOut = ref(false);
 const showMobile = ref(false);
+const sidebarCollapsed = ref(false);
 let desktopBreakpointQuery = null;
 const showTelegramSettings = ref(false);
 const showProfile = ref(false);
@@ -1944,8 +2048,10 @@ const previewLinkCopied = ref(false);
 const previewLinkError = ref(false);
 const previewMenuUrl = computed(() => {
   if (!auth.restaurantId) return "#";
-  return `${window?.location?.origin || ""}/menu?restaurant_id=${auth.restaurantId
-    }`;
+  return buildMenuUrl({
+    slug: auth.restaurantSlug,
+    restaurantId: auth.restaurantSlug ? null : auth.restaurantId,
+  });
 });
 // Restaurant logo URL — empty when unset (templates show a default
 // SVG icon) or when the current URL failed to load (logoLoadError).
@@ -1966,7 +2072,10 @@ watch(
 // restaurant name + logo instead of the generic app card.
 const showShare = ref(false);
 const shareLinks = computed(() =>
-  buildShareLinks({ restaurantId: auth.restaurantId }),
+  buildShareLinks({
+    slug: auth.restaurantSlug,
+    restaurantId: auth.restaurantSlug ? null : auth.restaurantId,
+  }),
 );
 const shareText = computed(() =>
   String(i18n.t.share_menu_message || "{name}").replace(
@@ -2659,6 +2768,11 @@ onMounted(async () => {
   } catch (err) {
     console.warn("[AdminView] Could not refresh session:", err?.message);
   }
+  try {
+    await subscription.load(true);
+  } catch (err) {
+    console.error("[AdminView] Could not load subscription access:", err?.message);
+  }
   // Load the persisted notification history for this user (bell dropdown)
   notifications.load(auth.user?.id ?? null);
   syncRestaurantTheme();
@@ -2801,6 +2915,11 @@ onUnmounted(() => {
 @media (min-width: 901px) {
   .root {
     min-height: 100vh;
+    transition: grid-template-columns 0.22s ease;
+  }
+
+  .root.sidebar-collapsed {
+    --sidebar: 80px;
   }
 
   /* ── LEFT (default) ── */
@@ -2954,6 +3073,94 @@ onUnmounted(() => {
     min-height: 32px;
     padding: 5px 10px;
   }
+
+  .sidebar-collapsed .side-top {
+    padding: 8px 6px;
+  }
+
+  .sidebar-collapsed .side-brand {
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .sidebar-collapsed .side-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+  }
+
+  .sidebar-collapsed .sidebar-collapse-btn {
+    flex-basis: 26px;
+    width: 26px;
+    height: 26px;
+  }
+
+  .sidebar-collapsed .side-meta {
+    display: none;
+  }
+
+  .sidebar-collapsed .side-rest {
+    width: 100%;
+    min-width: 0;
+    margin-top: 8px;
+  }
+
+  .sidebar-collapsed .side-add-rest,
+  .sidebar-collapsed .side-del-rest {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    /* width: 30px; */
+    min-height: 30px;
+    margin: 8px auto 0;
+    padding: 0;
+    gap: 0;
+    font-size: 0;
+  }
+
+  .sidebar-collapsed .side-nav {
+    padding: 12px 4px;
+  }
+
+  .sidebar-collapsed .nav-i {
+    position: relative;
+    justify-content: center;
+    gap: 0;
+    padding: 10px 0;
+  }
+
+  .sidebar-collapsed .nav-i > span:not(.nav-badge) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .sidebar-collapsed .nav-badge {
+    display: none;
+  }
+
+  .sidebar-collapsed .nav-plan-lock {
+    position: absolute;
+    top: 5px;
+    right: 6px;
+    margin: 0;
+  }
+
+  .sidebar-collapsed .side-foot {
+    padding: 10px 6px;
+  }
+
+  .sidebar-collapsed .logout {
+    justify-content: center;
+    padding: 0;
+    font-size: 0;
+  }
 }
 
 /* ─── SIDEBAR ─── */
@@ -3103,7 +3310,33 @@ onUnmounted(() => {
 .side-brand {
   display: flex;
   align-items: center;
-  gap: 12px;
+}
+
+.sidebar-collapse-btn {
+  display: grid;
+  place-items: center;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  margin-left: auto;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.sidebar-collapse-btn:hover {
+  border-color: var(--primary-strong, var(--primary));
+  background: var(--surface-green);
+  color: var(--primary-strong, var(--primary));
+}
+
+.sidebar-collapse-btn:focus-visible {
+  outline: 2px solid var(--primary-strong, var(--primary));
+  outline-offset: 2px;
 }
 
 .side-icon {
@@ -3138,8 +3371,8 @@ onUnmounted(() => {
   color: var(--ink);
   line-height: 1.3;
   white-space: nowrap;
-  overflow: hidden;
   text-overflow: ellipsis;
+  margin-left: 6px;
 }
 
 .side-role {
@@ -3190,6 +3423,11 @@ onUnmounted(() => {
 
 .nav-i svg {
   flex-shrink: 0;
+}
+
+.nav-plan-lock {
+  margin-left: auto;
+  color: var(--danger, #c62828);
 }
 
 .nav-i.active svg {
@@ -4607,15 +4845,6 @@ onUnmounted(() => {
   min-width: 0;
 }
 
-.cat-order-error {
-  margin: 0 0 8px;
-  font-size: 12px;
-}
-
-.cat-order-error {
-  color: var(--danger, #c62828);
-}
-
 .cat-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
@@ -4666,6 +4895,7 @@ onUnmounted(() => {
   box-shadow: 0 2px 12px var(--primary-glow);
 }
 
+.cat-grid :deep(.cat-c.cat-ghost),
 .cat-c.cat-ghost {
   border: 1px dashed var(--primary-strong, var(--primary));
   background: var(--primary-glow);
@@ -4673,6 +4903,7 @@ onUnmounted(() => {
   opacity: 0.65;
 }
 
+.cat-grid :deep(.cat-c.cat-chosen),
 .cat-c.cat-chosen {
   border-color: var(--primary-strong, var(--primary));
   box-shadow: 0 4px 16px var(--primary-glow-strong, var(--primary-glow));
@@ -5628,6 +5859,89 @@ onUnmounted(() => {
   font-size: 13px;
 }
 
+.plan-feature-lock {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  width: calc(100% - 48px);
+  /* max-width: 760px; */
+  box-sizing: border-box;
+  margin: 24px auto;
+  padding: clamp(28px, 5vw, 48px) clamp(16px, 4vw, 32px);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  text-align: center;
+}
+
+.plan-feature-lock h2,
+.plan-feature-lock p {
+  margin: 0;
+}
+
+.plan-feature-lock h2 {
+  /* max-width: 620px; */
+  font-size: clamp(18px, 2.5vw, 24px);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.plan-feature-lock p {
+  max-width: 520px;
+  color: var(--muted);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.plan-feature-lock .btn {
+  min-width: 140px;
+  max-width: 100%;
+}
+
+@media (max-width: 900px) {
+  .plan-feature-lock {
+    width: calc(100% - 32px);
+    margin: 16px auto;
+  }
+}
+
+@media (max-width: 480px) {
+  .plan-feature-lock {
+    width: calc(100% - 24px);
+    gap: 10px;
+    margin: 12px auto;
+    padding: 24px 14px;
+    border-radius: 12px;
+  }
+
+  .plan-feature-lock h2 {
+    font-size: 17px;
+  }
+
+  .plan-feature-lock p {
+    font-size: 13px;
+  }
+
+  .plan-feature-lock .btn {
+    width: 100%;
+    max-width: 280px;
+    min-height: 42px;
+  }
+}
+
+.tg-plan-lock {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--surface-soft, #f8faf8);
+}
+
+.tg-plan-lock p {
+  margin: 0;
+}
+
 .spinner {
   width: 24px;
   height: 24px;
@@ -5903,6 +6217,10 @@ onUnmounted(() => {
 .btn-primary {
   background: var(--primary);
   color: var(--on-primary, #fff);
+}
+
+.btn-primary.right {
+  margin-left: auto;
 }
 
 .btn-primary:hover {
@@ -6886,6 +7204,10 @@ onUnmounted(() => {
     /* reduced from 53px for tighter mobile header */
     /* the sticky page header parks right below the mobile bar */
     --hdr-stick-top: var(--mob-h);
+  }
+
+  .sidebar-collapse-btn {
+    display: none;
   }
 
   /* Mobile Header styles moved to @/components/admin/AdminMobileBar.vue */
