@@ -152,6 +152,13 @@
           <AppIcon name="money-bag" :size="18" />
           <span>{{ i18n.t.subscription || "Subscription" }}</span>
         </button>
+        <button class="nav-i" :class="{ active: adminTab === 'support' }" @click="
+          adminTab = 'support';
+          showMobile = false;
+        ">
+          <AppIcon name="activity" :size="18" />
+          <span>{{ i18n.t.support_title }}</span>
+        </button>
 
         <!-- Kitchen Display System — opens on its own (wall) screen -->
         <button
@@ -201,6 +208,8 @@
                     ? i18n.t.reports || "Reports"
                     : adminTab === "subscription"
                       ? i18n.t.subscription || "Subscription"
+                      : adminTab === "support"
+                        ? i18n.t.support_title
                       : i18n.t.orders
             }}
           </h1>
@@ -792,6 +801,7 @@
       </section>
 
       <SubscriptionView v-if="adminTab === 'subscription'" embedded />
+      <SupportCenterPanel v-if="adminTab === 'support'" :show-heading="false" />
     </main>
 
     <!-- ═══════ MODALS ═══════ -->
@@ -1780,6 +1790,7 @@ import { fetchCalls } from "@/composables/useAdminCalls";
 import AdminReportsSection from "@/components/admin/AdminReportsSection.vue";
 import AdminSettingsModal from "@/components/admin/AdminSettingsModal.vue";
 import SubscriptionView from "@/views/SubscriptionView.vue";
+import SupportCenterPanel from "@/components/admin/SupportCenterPanel.vue";
 import { useThemeStore } from "@/stores/theme";
 import { useNotificationsStore } from "@/stores/notifications";
 import { useCurrencyStore } from "@/stores/currency";

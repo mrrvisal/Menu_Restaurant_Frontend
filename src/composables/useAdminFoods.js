@@ -38,10 +38,7 @@ export async function load() {
   await foods.fetchFoods(params);
 }
 
-function beginFoodReorder(event) {
-  const categoryId = Number(event?.item?.dataset?.foodCategory);
-  if (!Number.isInteger(categoryId) || categoryId < 1) return;
-
+function beginFoodReorder() {
   foodOrderSnapshot = foods.foods.slice();
   foodOrderContext = {
     restaurantId: Number(auth.restaurantId),

@@ -7,13 +7,14 @@
 <template>
   <section class="panel" :class="`tone-${tone}`">
     <div class="panel-head" :class="{
-      'panel-head-simple': !searchable && !statusOptions.length && !$slots.tools,
-      'panel-head-inline-tools': !searchable && !statusOptions.length && $slots.tools,
+      'panel-head-simple': !searchable && !statusOptions.length && !$slots.tools && !exportColumns.length,
+      'panel-head-inline-tools': !searchable && !statusOptions.length && ($slots.tools || exportColumns.length),
     }">
       <span class="panel-title">
         <AppIcon :name="icon" :size="16" /> {{ title }}
       </span>
-      <div v-if="searchable || statusOptions.length || $slots.tools" class="panel-tools">
+      <div v-if="searchable || statusOptions.length || $slots.tools || exportColumns.length" class="panel-tools"
+        :class="{ 'panel-tools-equal': searchable && exportColumns.length && (statusOptions.length || $slots.tools) }">
         <div v-if="searchable" class="search-box">
           <AppIcon name="search" :size="14" />
           <input class="search-input" :value="search" :placeholder="placeholder" @input="onSearch" />
@@ -21,6 +22,11 @@
         <AppSelect v-if="statusOptions.length" size="sm" variant="teal" min-width="110px" :model-value="status"
           :options="statusOptions" @update:model-value="emit('update:status', $event)" />
         <slot name="tools" />
+        <button v-if="exportColumns.length" class="export-btn" type="button" :title="exportLabel"
+          :disabled="loading || exporting" :aria-busy="exporting" @click="exportItems">
+          <ButtonLoader v-if="exporting" :text="exportLabel" />
+          <template v-else><AppIcon name="download" :size="14" /> {{ exportLabel }}</template>
+        </button>
       </div>
       <span v-if="count !== null" class="panel-count">{{ count }}</span>
     </div>
@@ -43,7 +49,7 @@
       <SkeletonRow v-for="i in 3" :key="i" />
     </div>
     <div v-else-if="items.length" class="rows">
-      <template v-for="item in items" :key="item[itemKey]">
+      <template v-for="item in visibleItems" :key="item[itemKey]">
         <slot name="row" :item="item"></slot>
       </template>
     </div>
@@ -62,15 +68,23 @@
         {{ emptyActionLabel }}
       </button>
     </div>
+    <footer v-if="pageSize > 0 && items.length > pageSize" class="pagination">
+      <button type="button" :disabled="currentPage <= 1" @click="currentPage--">{{ paginationLabels.previous }}</button>
+      <span>{{ paginationLabels.page }} {{ currentPage }} / {{ pageCount }}</span>
+      <button type="button" :disabled="currentPage >= pageCount" @click="currentPage++">{{ paginationLabels.next }}</button>
+    </footer>
   </section>
 </template>
 
 <script setup>
+import { computed, nextTick, ref, watch } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
 import AppSelect from "@/components/AppSelect.vue";
+import ButtonLoader from "@/components/ButtonLoader.vue";
 import SkeletonRow from "@/components/admin/SkeletonRow.vue";
+import { downloadCsv } from "@/utils/csvExport";
 
-defineProps({
+const props = defineProps({
   title: { type: String, default: "" },
   icon: { type: String, default: "category" },
   tone: { type: String, default: "teal" }, // teal | amber (panel accent)
@@ -96,6 +110,32 @@ defineProps({
   // optional CTA under the empty message (Refresh / Clear filters)
   emptyActionLabel: { type: String, default: "" },
   emptyActionIcon: { type: String, default: "refresh" },
+  pageSize: { type: Number, default: 0 },
+  exportColumns: { type: Array, default: () => [] },
+  exportFilename: { type: String, default: "export.csv" },
+  exportLabel: { type: String, default: "Export CSV" },
+  paginationLabels: {
+    type: Object,
+    default: () => ({ previous: "Previous", next: "Next", page: "Page" }),
+  },
+});
+
+const currentPage = ref(1);
+const exporting = ref(false);
+const pageCount = computed(() =>
+  props.pageSize > 0 ? Math.max(1, Math.ceil(props.items.length / props.pageSize)) : 1,
+);
+const visibleItems = computed(() => {
+  if (props.pageSize <= 0) return props.items;
+  const start = (currentPage.value - 1) * props.pageSize;
+  return props.items.slice(start, start + props.pageSize);
+});
+
+watch(() => props.items, () => {
+  currentPage.value = 1;
+});
+watch(pageCount, (count) => {
+  if (currentPage.value > count) currentPage.value = count;
 });
 
 const emit = defineEmits([
@@ -107,6 +147,18 @@ const emit = defineEmits([
 ]);
 
 const onSearch = (event) => emit("update:search", event.target.value);
+
+async function exportItems() {
+  if (exporting.value || props.loading) return;
+
+  exporting.value = true;
+  try {
+    await nextTick();
+    downloadCsv(props.items, props.exportColumns, props.exportFilename);
+  } finally {
+    exporting.value = false;
+  }
+}
 </script>
 
 <style scoped>
@@ -147,6 +199,85 @@ const onSearch = (event) => emit("update:search", event.target.value);
   margin-left: auto;
 }
 
+.panel-tools-equal {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 160px));
+}
+
+.panel-tools-equal .search-box,
+.panel-tools-equal :deep(.as-root) {
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+}
+
+.panel-tools-equal .search-box {
+  min-width: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.panel-tools-equal .search-input {
+  width: 100%;
+  min-width: 0;
+}
+
+.panel-tools-equal :deep(.as-control) {
+  box-sizing: border-box;
+  height: 40px;
+  min-height: 40px;
+}
+
+.panel-tools-equal .export-btn {
+  justify-content: center;
+}
+
+.export-btn {
+  display: inline-flex;
+  box-sizing: border-box;
+  flex: 0 0 160px;
+  width: 160px;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: #0f766e;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.export-btn:hover { border-color: var(--green-soft); color: var(--ink); }
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.pagination button {
+  min-height: 34px;
+  padding: 6px 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pagination button:disabled { opacity: .5; cursor: not-allowed; }
+
 .panel-count {
   flex: 0 0 auto;
   font-size: 11.5px;
@@ -171,12 +302,16 @@ const onSearch = (event) => emit("update:search", event.target.value);
 
 .search-box {
   display: flex;
+  box-sizing: border-box;
+  flex: 0 0 160px;
+  width: 160px;
+  height: 40px;
   align-items: center;
   gap: 7px;
   background: var(--surface);
   border: 1.5px solid var(--border);
   border-radius: 9px;
-  padding: 6px 10px;
+  padding: 0 10px;
   color: var(--muted);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
@@ -193,7 +328,9 @@ const onSearch = (event) => emit("update:search", event.target.value);
   font-family: inherit;
   font-size: 13.5px;
   color: var(--text-dark, #1b2e1b);
-  width: 170px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
 }
 
 .search-input::placeholder {
@@ -341,8 +478,12 @@ const onSearch = (event) => emit("update:search", event.target.value);
     flex: 1;
   }
 
+  .panel-tools-equal {
+    grid-template-columns: repeat(auto-fit, 160px);
+  }
+
   .search-box {
-    flex: 1;
+    flex: 0 0 160px;
   }
 
   .search-input {
@@ -352,6 +493,10 @@ const onSearch = (event) => emit("update:search", event.target.value);
 }
 
 @media (max-width: 480px) {
+  .panel-tools-equal {
+    grid-template-columns: 160px;
+  }
+
   .panel-head {
     padding: 14px;
     flex-direction: column;

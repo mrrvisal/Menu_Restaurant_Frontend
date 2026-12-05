@@ -29,6 +29,8 @@ function normalizeMember(raw = {}) {
     createdAt: raw.createdAt || raw.created_at || null,
     restaurantName: raw.restaurantName || raw.restaurant_name || "",
     restaurantCount: raw.restaurantCount || 0,
+    planId: raw.planId || raw.subscription_plan_id || null,
+    planExpiresAt: raw.planExpiresAt || raw.subscription_expires_at || null,
   };
 }
 
@@ -36,6 +38,21 @@ function normalizeMember(raw = {}) {
 async function fetchDashboardStats() {
   const { data } = await axios.get(url("/admin/stats"));
   return data;
+}
+
+async function fetchBilling() {
+  const { data } = await axios.get(url("/admin/billing"));
+  return data || {};
+}
+
+async function fetchHealth() {
+  const { data } = await axios.get(url("/admin/health"));
+  return data || {};
+}
+
+async function fetchSupportSummary() {
+  const { data } = await axios.get(url("/admin/support/tickets/summary"));
+  return data || {};
 }
 
 async function fetchUsers() {
@@ -83,6 +100,11 @@ async function fetchLoginHistory(userId) {
   return data || [];
 }
 
+async function fetchUserPayments(userId) {
+  const { data } = await axios.get(url(`/admin/users/${userId}/payments`));
+  return data || [];
+}
+
 /* ── Writes ────────────────────────────────────────────────── */
 function createMember(payload) {
   return axios.post(url("/admin/admins"), payload);
@@ -98,6 +120,14 @@ function deleteMember(id) {
 
 function setUserStatus(id, status) {
   return axios.patch(url(`/admin/users/${id}/status`), { status });
+}
+
+function grantUserPlan(id, planId) {
+  return axios.post(url(`/admin/users/${id}/plan`), { planId });
+}
+
+function approveUserPayment(userId, paymentId) {
+  return axios.post(url(`/admin/users/${userId}/payments/${paymentId}/approve`));
 }
 
 function setUserRole(id, role) {
@@ -133,6 +163,9 @@ export function useSuperAdminApi() {
   return {
     // reads
     fetchDashboardStats,
+    fetchBilling,
+    fetchHealth,
+    fetchSupportSummary,
     fetchUsers,
     fetchMembers,
     fetchMemberStats,
@@ -140,11 +173,14 @@ export function useSuperAdminApi() {
     fetchOrders,
     fetchAccess,
     fetchLoginHistory,
+    fetchUserPayments,
     // writes
     createMember,
     setMemberStatus,
     deleteMember,
     setUserStatus,
+    grantUserPlan,
+    approveUserPayment,
     setUserRole,
     verifyUser,
     resendVerification,

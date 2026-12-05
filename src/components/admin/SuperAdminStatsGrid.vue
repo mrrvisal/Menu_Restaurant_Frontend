@@ -81,13 +81,13 @@
       </div>
       <div class="stat-spark amber"></div>
     </div>
-    <div class="stat-card stat-click" role="button" :title="t.revenue_label" @click="emit('go-to-tab', 'orders')">
+    <div class="stat-card stat-click" role="button" :title="t.order_sales" @click="emit('go-to-tab', 'orders')">
       <div class="stat-icon-wrap icon-green">
         <AppIcon name="cart" :size="20" />
       </div>
       <div class="stat-body">
-        <span class="stat-num">{{ formatMoney(stats.revenue ?? 0) }}</span>
-        <span class="stat-label">{{ t.revenue_label }}</span>
+        <span class="stat-num">{{ formatMoney(stats.orderSales ?? stats.revenue ?? 0) }}</span>
+        <span class="stat-label">{{ t.order_sales }}</span>
       </div>
       <div class="stat-spark green"></div>
     </div>

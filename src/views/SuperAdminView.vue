@@ -29,6 +29,7 @@
       </div>
 
       <nav class="nav" role="navigation" :aria-label="t.super_admin">
+        <span class="nav-heading">{{ t.manage_system }}</span>
         <button v-for="item in navItems" :key="item.tab" class="nav-item" :class="{ active: tab === item.tab }"
           :title="item.label" :aria-current="tab === item.tab ? 'page' : undefined" @click="selectTab(item.tab)">
           <AppIcon :name="item.icon" :size="18" />
@@ -72,21 +73,44 @@
         <div class="tab-bar">
           <button class="icon-refresh" :class="{ spinning: loading }" :disabled="loading" :title="t.refresh"
             :aria-label="t.refresh" @click="refreshAll">
-            <AppIcon name="refresh" :size="16" />
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="23 4 23 10 17 10" />
+              <polyline points="1 20 1 14 7 14" />
+              <path d="M3.51 9a9 9 0 0 1 14.13-3.36L23 10" />
+              <path d="M20.49 15a9 9 0 0 1-14.13 3.36L1 14" />
+            </svg>
           </button>
         </div>
       </header>
 
       <!-- Slim bar: one line of figures for the current tab (refresh already lives
            in the header's right cluster, so only the strip remains here) -->
-      <div v-if="tab !== 'dashboard'" class="tab-bar">
-        <SummaryStrip v-if="tab !== 'dashboard'" :items="summaryItems" />
+      <div v-if="tab !== 'dashboard' && summaryItems.length" class="tab-bar">
+        <SummaryStrip :items="summaryItems" />
       </div>
 
       <!-- ─── DASHBOARD (the only tab with the full stats grid) ── -->
       <template v-if="tab === 'dashboard'">
         <SuperAdminStatsGrid :admin-stats="adminStats" :stats="stats" :t="t" :format-money="formatMoney"
           @go-to-tab="selectTab" />
+
+        <section class="action-center">
+          <div class="action-center-head">
+            <div>
+              <h2><AppIcon name="clipboard-check" :size="18" class="action-center-icon" /> {{ t.action_center }}</h2>
+              <p>{{ t.action_center_hint }}</p>
+            </div>
+          </div>
+          <div class="action-center-grid">
+            <button v-for="action in dashboardActions" :key="action.key"
+              class="action-card" :class="{ 'action-card-alert': action.value > 0 }"
+              type="button" @click="selectTab(action.tab)">
+              <span>{{ action.label }}</span>
+              <strong>{{ action.value }}</strong>
+            </button>
+          </div>
+        </section>
 
         <div class="dash-grid">
           <!-- latest orders -->
@@ -132,6 +156,8 @@
         :count="filteredUsers.length" :loading="loading" searchable :search="userSearch" :placeholder="t.search"
         :chips="userRoleFilters" :active-chip="userRoleFilter" :empty-text="listEmptyText('users')"
         empty-icon="category" :empty-action-label="emptyActionLabel('users')" @empty-action="runEmptyAction('users')"
+        :page-size="10" :export-columns="csvColumns.users" export-filename="super-admin-users.csv"
+        :export-label="t.export_csv" :pagination-labels="paginationLabels"
         @update:search="userSearch = $event" @update:active-chip="userRoleFilter = $event">
         <template #tools>
           <AppSelect size="sm" variant="teal" min-width="110px" :model-value="userSort" :options="sortOptions"
@@ -156,6 +182,8 @@
         :count="filteredOwners.length" :loading="memberLoading.owner" searchable :search="ownerSearch"
         :placeholder="t.search" :status="ownerStatusFilter" :status-options="statusFilterOptions"
         :add-label="t.add_admin" :empty-text="listEmptyText('owners')" empty-icon="users"
+        :page-size="10" :export-columns="csvColumns.members" export-filename="restaurant-owners.csv"
+        :export-label="t.export_csv" :pagination-labels="paginationLabels"
         :empty-action-label="emptyActionLabel('owners')" @empty-action="runEmptyAction('owners')"
         @update:search="ownerSearch = $event" @update:status="ownerStatusFilter = $event"
         @add="openCreateModal('owner')">
@@ -176,6 +204,8 @@
         :items="filteredSuperAdmins" :count="filteredSuperAdmins.length" :loading="memberLoading.super_admin"
         searchable :search="superAdminSearch" :placeholder="t.search" :status="superAdminStatusFilter"
         :status-options="statusFilterOptions" :add-label="t.add_super_admin"
+        :page-size="10" :export-columns="csvColumns.members" export-filename="super-admins.csv"
+        :export-label="t.export_csv" :pagination-labels="paginationLabels"
         :empty-text="listEmptyText('super-admins')" empty-icon="shield"
         :empty-action-label="emptyActionLabel('super-admins')" @empty-action="runEmptyAction('super-admins')"
         @update:search="superAdminSearch = $event" @update:status="superAdminStatusFilter = $event"
@@ -194,6 +224,8 @@
       <AdminList v-else-if="tab === 'restaurants'" :title="t.restaurants" icon="store" :items="filteredRestaurants"
         :count="filteredRestaurants.length" :loading="loading" searchable :search="restaurantSearch"
         :placeholder="t.search" :chips="statusFilterOptions" :active-chip="restStatusFilter"
+        :page-size="10" :export-columns="csvColumns.restaurants" export-filename="restaurants.csv"
+        :export-label="t.export_csv" :pagination-labels="paginationLabels"
         :empty-text="listEmptyText('restaurants')" empty-icon="category"
         :empty-action-label="emptyActionLabel('restaurants')" @empty-action="runEmptyAction('restaurants')"
         @update:search="restaurantSearch = $event" @update:active-chip="restStatusFilter = $event">
@@ -216,6 +248,8 @@
       <!-- ─── ORDERS (global feed, every restaurant) ───────── -->
       <AdminList v-else-if="tab === 'orders'" :title="t.orders" icon="orders" :items="orders" :count="orders.length"
         :loading="loading" :chips="orderStatusChips" :active-chip="orderStatusFilter"
+        :page-size="10" :export-columns="csvColumns.orders" export-filename="orders.csv"
+        :export-label="t.export_csv" :pagination-labels="paginationLabels"
         :empty-text="listEmptyText('orders')" empty-icon="orders"
         :empty-action-label="emptyActionLabel('orders')" @empty-action="runEmptyAction('orders')"
         @update:active-chip="setOrderFilter">
@@ -232,6 +266,46 @@
         </template>
       </AdminList>
 
+        <div v-else-if="tab === 'billing'" class="dash-grid billing-grid">
+          <AdminList :title="t.billing_pending_title" icon="activity"
+            :items="billing.pendingPayments" :count="billing.pendingPaymentCount"
+            :loading="billingLoading" :empty-text="t.no_data" empty-icon="clipboard"
+            :page-size="10" :export-columns="csvColumns.payments" export-filename="pending-payments.csv"
+            :export-label="t.export_csv" :pagination-labels="paginationLabels">
+            <template #row="{ item }">
+              <UserRow :title="item.fullName || item.email || '—'"
+                :subtitle="`${planLabel(item.planId)} · ${formatPaymentAmount(item)} · ${formatDateTime(item.createdAt)}`"
+                :initial="initialOf(item)" :tone="item.paymentStatus === 'review' ? 'amber' : 'teal'"
+                :hint="t.view" @select="openBillingOwner(item)">
+                <template #meta>
+                  <span class="payment-state" :class="`payment-${item.paymentStatus}`">
+                    {{ paymentStatusLabel(item.paymentStatus) }}
+                  </span>
+                </template>
+              </UserRow>
+            </template>
+          </AdminList>
+
+          <AdminList :title="t.billing_expiring_title" icon="clock"
+            :items="billing.expiringSubscriptions" :count="billing.expiringSubscriptionCount"
+            :loading="billingLoading" :empty-text="t.no_data" empty-icon="clock"
+            :page-size="10" :export-columns="csvColumns.expiring" export-filename="expiring-subscriptions.csv"
+            :export-label="t.export_csv" :pagination-labels="paginationLabels">
+            <template #row="{ item }">
+              <UserRow :title="item.fullName || item.email || '—'"
+                :subtitle="`${planLabel(item.planId)} · ${formatDateTime(item.expiresAt)}`"
+                :initial="initialOf(item)" tone="amber" :hint="t.view"
+                @select="openBillingOwner(item)">
+                <template #meta>
+                  <span class="pill" :class="`pill-${item.userStatus}`">
+                    <i></i>{{ statusLabel(item.userStatus) }}
+                  </span>
+                </template>
+              </UserRow>
+            </template>
+          </AdminList>
+        </div>
+
       <!-- ─── ACCESS / AUDIT (who used the platform) ──────────
            The four live figures are the tab-bar summary above; the lists
            below are the logs themselves. -->
@@ -239,6 +313,8 @@
         <AdminList :title="t.access_logs" icon="activity" :items="filteredAccessLogins"
           :count="filteredAccessLogins.length" :loading="loading" searchable :search="accessSearch"
           :placeholder="t.search" :chips="accessMethodFilters" :active-chip="accessMethodFilter"
+          :page-size="10" :export-columns="csvColumns.logins" export-filename="access-logins.csv"
+          :export-label="t.export_csv" :pagination-labels="paginationLabels"
           :empty-text="listEmptyText('access')" empty-icon="activity"
           :empty-action-label="emptyActionLabel('access')" @empty-action="runEmptyAction('access')"
           @update:search="accessSearch = $event" @update:active-chip="accessMethodFilter = $event">
@@ -260,6 +336,8 @@
           <!-- live sessions -->
           <AdminList :title="t.sessions_label" icon="clock" :items="sortedSessions" :count="accessSessions.length"
             :loading="loading" :empty-text="t.no_data" empty-icon="lock"
+            :page-size="10" :export-columns="csvColumns.sessions" export-filename="active-sessions.csv"
+            :export-label="t.export_csv" :pagination-labels="paginationLabels"
             :empty-action-label="emptyActionLabel('sessions')" @empty-action="runEmptyAction('sessions')">
             <template #row="{ item }">
               <UserRow :title="item.fullName || item.email || '—'" :subtitle="deviceOf(item)"
@@ -278,6 +356,8 @@
           <!-- actions feed (audit trail) -->
           <AdminList :title="t.actions_feed" icon="clipboard" :items="sortedActivities"
             :count="accessActivities.length" :loading="loading" :empty-text="t.no_data" empty-icon="clipboard"
+            :page-size="10" :export-columns="csvColumns.activities" export-filename="activity-log.csv"
+            :export-label="t.export_csv" :pagination-labels="paginationLabels"
             :empty-action-label="emptyActionLabel('activities')" @empty-action="runEmptyAction('activities')">
             <template #row="{ item }">
               <UserRow :title="item.action" :subtitle="item.email || '—'" icon="clipboard" square
@@ -290,6 +370,9 @@
           </AdminList>
         </div>
       </template>
+
+      <SupportCenterPanel v-else-if="tab === 'support'" :admin="true" @updated="loadSupportSummary" />
+      <SystemHealthPanel v-else-if="tab === 'health'" />
     </main>
 
     <!-- ─── MEMBER DETAIL (owner / super admin) ─────────────── -->
@@ -415,6 +498,54 @@
             </div>
           </dl>
         </div>
+      </div>
+
+      <div v-if="selectedUser?.role === 'owner'" class="plan-grant-card">
+        <div class="field-group-title">{{ t.subscription }}</div>
+        <div class="plan-current">
+          <span>{{ t.sub_current_plan }}</span>
+          <strong>{{ planLabel(selectedUser.planId || "free") }}</strong>
+        </div>
+        <div v-if="selectedUser.planExpiresAt" class="plan-current">
+          <span>{{ t.sub_plan_expires }}</span>
+          <strong>{{ formatDateTime(selectedUser.planExpiresAt) }}</strong>
+        </div>
+        <AppSelect block size="sm" variant="teal" :label="t.sub_select_paid_plan" :model-value="grantPlanId"
+          :options="paidPlanOptions" :disabled="grantingPlanUserId === selectedUser.id"
+          @update:model-value="grantPlanId = $event" />
+        <button class="btn btn-green" :disabled="grantingPlanUserId === selectedUser.id" @click="confirmPlanGrant">
+          <AppIcon name="check" :size="14" /> {{ t.sub_grant_paid_plan }}
+        </button>
+        <p class="plan-grant-help">{{ t.sub_plan_grant_help }}</p>
+      </div>
+
+      <div v-if="selectedUser?.role === 'owner'" class="payment-admin-card">
+        <div class="field-group-title">{{ t.sub_admin_payment_history }}</div>
+        <div v-if="paymentLoadingUserId === selectedUser.id" class="logins-empty">{{ t.loading }}</div>
+        <div v-else-if="selectedUser.paymentRecords?.length" class="payment-admin-list">
+          <div v-for="payment in selectedUser.paymentRecords" :key="payment.id" class="payment-admin-row">
+            <div class="payment-admin-heading">
+              <strong>#{{ payment.id }} · {{ planLabel(payment.planId) }}</strong>
+              <span class="payment-state" :class="`payment-${payment.paymentStatus}`">
+                {{ paymentStatusLabel(payment.paymentStatus) }}
+              </span>
+            </div>
+            <div class="plan-current">
+              <span>{{ t.sub_admin_payment_amount }}</span>
+              <strong>{{ formatPaymentAmount(payment) }}</strong>
+            </div>
+            <div class="plan-current">
+              <span>{{ t.sub_admin_payment_created }}</span>
+              <strong>{{ formatDateTime(payment.createdAt) }}</strong>
+            </div>
+            <button v-if="canApproveManualPayment(payment)" class="btn btn-green"
+              :disabled="approvingPaymentId === payment.id" @click="confirmPaymentApproval(payment)">
+              <AppIcon name="check" :size="14" /> {{ t.sub_admin_approve_payment }}
+            </button>
+          </div>
+        </div>
+        <div v-else class="logins-empty">{{ t.sub_admin_payment_none }}</div>
+        <p class="plan-grant-help">{{ t.sub_admin_payment_help }}</p>
       </div>
 
       <div v-if="selectedUser" class="logins-block">
@@ -718,6 +849,8 @@ import ConfirmModal from "@/components/admin/ConfirmModal.vue";
 import CreateAdminModal from "@/components/admin/CreateAdminModal.vue";
 import SummaryStrip from "@/components/admin/SummaryStrip.vue";
 import ToastStack from "@/components/admin/ToastStack.vue";
+import SupportCenterPanel from "@/components/admin/SupportCenterPanel.vue";
+import SystemHealthPanel from "@/components/admin/SystemHealthPanel.vue";
 import { useSuperAdminApi } from "@/composables/useSuperAdminApi";
 import { getErrorMessage } from "@/utils/apiErrors";
 import { formatMoney } from "@/utils/currency.mjs";
@@ -736,7 +869,7 @@ const api = useSuperAdminApi();
 
 /* ── STORES: navigation ──────────────────────────────────── */
 // The dashboard tab owns the full stats grid; the rest are plain lists
-const tab = ref("dashboard"); // dashboard | users | admins | super-admins | restaurants | orders | access
+const tab = ref("dashboard"); // dashboard | users | admins | super-admins | restaurants | orders | billing | access | support | health
 const mobileNavOpen = ref(false);
 
 /* ── STATE: lists + dashboard counts ─────────────────────── */
@@ -746,6 +879,14 @@ const superAdmins = ref([]);
 const restaurants = ref([]);
 const orders = ref([]);
 const stats = ref({});
+const billing = ref({
+  paidThisMonth: [],
+  pendingPaymentCount: 0,
+  expiringSubscriptionCount: 0,
+  pendingPayments: [],
+  expiringSubscriptions: [],
+});
+const supportSummary = ref({ open: 0, inProgress: 0, resolved: 0, unresolved: 0 });
 const adminStats = ref({
   byRole: { owner: { total: 0, active: 0 }, super_admin: { total: 0, active: 0 } },
   totalRestaurants: 0,
@@ -761,6 +902,7 @@ const accessActivities = ref([]);
 
 /* ── STATE: loading ──────────────────────────────────────── */
 const loading = ref(false);
+const billingLoading = ref(false);
 const memberLoading = ref({ owner: false, super_admin: false });
 const creating = ref(false);
 
@@ -788,6 +930,10 @@ const selectedUser = ref(null);
 const selectedMember = ref(null);
 const selectedRestaurant = ref(null);
 const selectedOrder = ref(null);
+const grantPlanId = ref("basic");
+const grantingPlanUserId = ref(null);
+const paymentLoadingUserId = ref(null);
+const approvingPaymentId = ref(null);
 const confirm = ref(null); // { title, message, confirmLabel, danger, onConfirm }
 const tempPw = ref(null); // { email, password }
 const showLogoutConfirm = ref(false);
@@ -825,7 +971,10 @@ const navItems = computed(() => [
   { tab: "super-admins", icon: "shield", label: t.value.nav_super_admins },
   { tab: "restaurants", icon: "store", label: t.value.nav_restaurants },
   { tab: "orders", icon: "orders", label: t.value.nav_orders },
+  { tab: "billing", icon: "chart", label: t.value.nav_billing },
   { tab: "access", icon: "activity", label: t.value.nav_logs },
+  { tab: "support", icon: "life-buoy", label: t.value.support_title },
+  { tab: "health", icon: "shield", label: t.value.health_title },
 ]);
 
 const pageTitle = computed(
@@ -860,7 +1009,12 @@ const summaryItems = computed(() => {
       { value: stats.value.totalOrders ?? 0, label: t.value.orders },
       { value: stats.value.todayOrders ?? 0, label: t.value.orders_today },
       { value: stats.value.pendingOrders ?? 0, label: t.value.pending },
-      { value: formatMoney(stats.value.revenue ?? 0), label: t.value.revenue_label },
+      { value: formatMoney(stats.value.orderSales ?? stats.value.revenue ?? 0), label: t.value.order_sales },
+    ],
+    billing: [
+      { value: formatBillingTotals(billing.value.paidThisMonth), label: t.value.billing_collected_month },
+      { value: billing.value.pendingPaymentCount, label: t.value.billing_unresolved },
+      { value: billing.value.expiringSubscriptionCount, label: t.value.billing_expiring_30d },
     ],
     access: [
       { value: accessStats.value.usersToday ?? 0, label: t.value.unique_users_today },
@@ -868,9 +1022,75 @@ const summaryItems = computed(() => {
       { value: accessStats.value.loginsToday ?? 0, label: t.value.logins_today },
       { value: accessStats.value.activeSessions ?? 0, label: t.value.active_sessions },
     ],
+    support: [
+      { value: supportSummary.value.open ?? 0, label: t.value.support_status_open },
+      { value: supportSummary.value.inProgress ?? 0, label: t.value.support_status_in_progress },
+      { value: supportSummary.value.resolved ?? 0, label: t.value.support_status_resolved },
+    ],
   };
   return maps[tab.value] || [];
 });
+
+const dashboardActions = computed(() => [
+  { key: "pending-orders", tab: "orders", label: t.value.pending, value: Number(stats.value.pendingOrders) || 0 },
+  { key: "pending-payments", tab: "billing", label: t.value.billing_unresolved, value: Number(billing.value.pendingPaymentCount) || 0 },
+  { key: "expiring-subscriptions", tab: "billing", label: t.value.billing_expiring_30d, value: Number(billing.value.expiringSubscriptionCount) || 0 },
+  { key: "support-tickets", tab: "support", label: t.value.support_unresolved, value: Number(supportSummary.value.unresolved) || 0 },
+]);
+
+const csvColumns = computed(() => ({
+  users: [
+    { key: "id", label: t.value.id }, { key: "fullName", label: t.value.full_name },
+    { key: "email", label: t.value.email }, { key: "role", label: t.value.role },
+    { key: "status", label: t.value.status }, { key: "createdAt", label: t.value.created_at },
+  ],
+  members: [
+    { key: "id", label: t.value.id }, { key: "fullName", label: t.value.full_name },
+    { key: "email", label: t.value.email }, { key: "role", label: t.value.role },
+    { key: "status", label: t.value.status }, { key: "createdAt", label: t.value.created_at },
+  ],
+  restaurants: [
+    { key: "id", label: t.value.id }, { key: "name", label: t.value.restaurant },
+    { key: "owner_email", label: t.value.email }, { key: "status", label: t.value.status },
+    { key: "orders_count", label: t.value.orders }, { key: "foods_count", label: t.value.foods },
+  ],
+  orders: [
+    { key: "id", label: t.value.id }, { key: "restaurant_name", label: t.value.restaurant },
+    { key: "tableNo", label: t.value.table }, { key: "customerName", label: t.value.customer },
+    { key: "total", label: t.value.total }, { key: "status", label: t.value.status },
+    { key: "createdAt", label: t.value.created_at },
+  ],
+  logins: [
+    { key: "email", label: t.value.email }, { key: "fullName", label: t.value.full_name },
+    { key: "method", label: t.value.login_method }, { key: "browser", label: t.value.browser },
+    { key: "os", label: t.value.os }, { key: "createdAt", label: t.value.created_at },
+  ],
+  sessions: [
+    { key: "email", label: t.value.email }, { key: "fullName", label: t.value.full_name },
+    { key: "deviceName", label: t.value.device }, { key: "role", label: t.value.role },
+    { key: "lastActiveAt", label: t.value.last_active },
+  ],
+  activities: [
+    { key: "action", label: t.value.action }, { key: "email", label: t.value.email },
+    { key: "description", label: t.value.description }, { key: "createdAt", label: t.value.created_at },
+  ],
+  payments: [
+    { key: "email", label: t.value.email }, { key: "fullName", label: t.value.full_name },
+    { key: "planId", label: t.value.subscription }, { key: "paymentStatus", label: t.value.status },
+    { key: "amount", label: t.value.total }, { key: "currency", label: t.value.currency },
+    { key: "createdAt", label: t.value.created_at },
+  ],
+  expiring: [
+    { key: "email", label: t.value.email }, { key: "fullName", label: t.value.full_name },
+    { key: "planId", label: t.value.subscription }, { key: "expiresAt", label: t.value.expiry_date },
+  ],
+}));
+
+const paginationLabels = computed(() => ({
+  previous: t.value.previous,
+  next: t.value.next,
+  page: t.value.page,
+}));
 
 /* ── COMPUTED: select + chip options ─────────────────────── */
 const statusFilterOptions = computed(() => [
@@ -882,6 +1102,10 @@ const statusFilterOptions = computed(() => [
 
 // Same options without the "all" entry — the row status selects
 const statusSelectOptions = computed(() => statusFilterOptions.value.slice(1));
+const paidPlanOptions = computed(() => [
+  { value: "basic", label: t.value.sub_plan_basic },
+  { value: "standard", label: t.value.sub_plan_standard },
+]);
 
 const userRoleOptions = computed(() => [
   { value: "owner", label: t.value.owner },
@@ -1033,6 +1257,20 @@ async function refreshAll() {
     owners.value = ownerRows;
     superAdmins.value = superAdminRows;
     if (memberStats) adminStats.value = memberStats;
+    const [billingResult, supportResult] = await Promise.allSettled([
+      api.fetchBilling(),
+      api.fetchSupportSummary(),
+    ]);
+    if (billingResult.status === "fulfilled") {
+      billing.value = { ...billing.value, ...billingResult.value };
+    } else {
+      toastError(billingResult.reason);
+    }
+    if (supportResult.status === "fulfilled") {
+      supportSummary.value = supportResult.value;
+    } else {
+      toastError(supportResult.reason);
+    }
   } catch (err) {
     toastError(err);
   } finally {
@@ -1076,6 +1314,24 @@ async function loadOrders() {
   }
 }
 
+async function loadBilling() {
+  billingLoading.value = true;
+  try {
+    const data = await api.fetchBilling();
+    billing.value = {
+      ...billing.value,
+      ...data,
+      paidThisMonth: data?.paidThisMonth || [],
+      pendingPayments: data?.pendingPayments || [],
+      expiringSubscriptions: data?.expiringSubscriptions || [],
+    };
+  } catch (err) {
+    toastError(err);
+  } finally {
+    billingLoading.value = false;
+  }
+}
+
 async function loadAccess() {
   loading.value = true;
   try {
@@ -1109,6 +1365,14 @@ async function loadMemberStats() {
   }
 }
 
+async function loadSupportSummary() {
+  try {
+    supportSummary.value = await api.fetchSupportSummary();
+  } catch (err) {
+    toastError(err);
+  }
+}
+
 /* ── ACTIONS: navigation ─────────────────────────────────── */
 const TAB_LOADERS = {
   users: loadUsers,
@@ -1116,7 +1380,9 @@ const TAB_LOADERS = {
   "super-admins": () => loadMembers("super_admin"),
   restaurants: loadRestaurants,
   orders: loadOrders,
+  billing: loadBilling,
   access: loadAccess,
+  support: loadSupportSummary,
 };
 
 // Each tab fetches only the list it shows (the dashboard loads once on mount)
@@ -1202,8 +1468,142 @@ async function setOrderStatus(status) {
 
 /* ── ACTIONS: open a drawer ──────────────────────────────── */
 function openUserDetail(user) {
-  selectedUser.value = { ...user, loginHistory: [] };
+  selectedUser.value = { ...user, loginHistory: [], paymentRecords: [] };
+  grantPlanId.value = "basic";
   loadLoginHistory(user.id);
+  if (user.role === "owner") loadUserPayments(user.id);
+}
+
+function planLabel(planId) {
+  return t.value[`sub_plan_${planId}`] || planId;
+}
+
+function confirmPlanGrant() {
+  const user = selectedUser.value;
+  const planId = grantPlanId.value;
+  if (!user || user.role !== "owner" || grantingPlanUserId.value === user.id) return;
+
+  askConfirm({
+    title: t.value.sub_grant_paid_plan,
+    message: `${planLabel(planId)} — ${t.value.sub_plan_grant_confirm}`,
+    confirmLabel: t.value.sub_grant_paid_plan,
+    onConfirm: async () => {
+      grantingPlanUserId.value = user.id;
+      try {
+        const { data } = await api.grantUserPlan(user.id, planId);
+        const subscription = data?.subscription;
+        if (!subscription) throw new Error(t.value.error);
+
+        user.planId = subscription.planId;
+        user.planExpiresAt = subscription.expiresAt;
+        const row = users.value.find((item) => item.id === user.id);
+        if (row) {
+          row.planId = subscription.planId;
+          row.planExpiresAt = subscription.expiresAt;
+        }
+        await loadUserPayments(user.id);
+        pushToast(t.value.sub_plan_granted);
+      } catch (err) {
+        toastError(err);
+      } finally {
+        grantingPlanUserId.value = null;
+      }
+    },
+  });
+}
+
+function paymentStatusLabel(status) {
+  return t.value[`sub_payment_status_${status}`] || status;
+}
+
+function formatPaymentAmount(payment) {
+  const amount = Number(payment.amount);
+  return `${Number.isFinite(amount) ? amount.toFixed(2) : payment.amount} ${payment.currency || ""}`.trim();
+}
+
+function formatBillingTotals(totals) {
+  return totals.length
+    ? totals
+        .map(({ total, currency }) =>
+          formatPaymentAmount({ amount: total, currency }),
+        )
+        .join(" · ")
+    : "—";
+}
+
+function openBillingOwner(item) {
+  openUserDetail({
+    id: item.userId,
+    fullName: item.fullName,
+    email: item.email,
+    role: "owner",
+    status: item.userStatus || "active",
+  });
+}
+
+function canApproveManualPayment(payment) {
+  return (
+    ["pending", "failed", "review"].includes(payment.paymentStatus) &&
+    ["pending", "expired", "cancelled", "review"].includes(payment.status) &&
+    (payment.expiresAt === null || payment.expiresAt === undefined)
+  );
+}
+
+async function loadUserPayments(userId) {
+  paymentLoadingUserId.value = userId;
+  try {
+    const payments = await api.fetchUserPayments(userId);
+    if (selectedUser.value?.id === userId) {
+      selectedUser.value.paymentRecords = payments;
+    }
+  } catch (err) {
+    toastError(err);
+  } finally {
+    if (paymentLoadingUserId.value === userId) paymentLoadingUserId.value = null;
+  }
+}
+
+function confirmPaymentApproval(payment) {
+  const user = selectedUser.value;
+  if (
+    !user ||
+    user.role !== "owner" ||
+    !canApproveManualPayment(payment) ||
+    approvingPaymentId.value === payment.id
+  ) {
+    return;
+  }
+
+  askConfirm({
+    title: t.value.sub_admin_approve_payment,
+    message: `${t.value.sub_admin_payment_confirm} ${planLabel(payment.planId)} · ${formatPaymentAmount(payment)}`,
+    confirmLabel: t.value.sub_admin_approve_payment,
+    onConfirm: async () => {
+      approvingPaymentId.value = payment.id;
+      try {
+        const { data } = await api.approveUserPayment(user.id, payment.id);
+        const subscription = data?.subscription;
+        if (!subscription) throw new Error(t.value.error);
+
+        if (subscription.status === "active") {
+          user.planId = subscription.planId;
+          user.planExpiresAt = subscription.expiresAt;
+          const row = users.value.find((item) => item.id === user.id);
+          if (row) {
+            row.planId = subscription.planId;
+            row.planExpiresAt = subscription.expiresAt;
+          }
+        }
+        await loadUserPayments(user.id);
+        await loadBilling();
+        pushToast(t.value.sub_admin_payment_approved);
+      } catch (err) {
+        toastError(err);
+      } finally {
+        approvingPaymentId.value = null;
+      }
+    },
+  });
 }
 
 async function loadLoginHistory(userId) {
@@ -1742,7 +2142,7 @@ function listEmptyText(kind) {
 }
 
 /* ════════════════════════════════════════════════════════════
-   SHELL — dark forest sidebar (the one bold move) on a calm canvas
+   SHELL — crisp light navigation against the soft platform canvas
    ════════════════════════════════════════════════════════════ */
 .shell {
   display: grid;
@@ -1781,37 +2181,31 @@ function listEmptyText(kind) {
   top: 0;
   height: 100vh;
   z-index: 220;
-  color: var(--green-pale);
-  background-color: var(--green-dark);
-  /* Barely-visible grain: imperceptible on flat panels, but it kills the
-     "clean vector" look and makes the rail feel like a material. */
-  background-image: var(--sa-noise);
-  background-blend-mode: soft-light;
-  /* Soft inner right-edge highlight — the seam where the rail meets the canvas */
-  box-shadow: inset -1px 0 0 rgba(200, 230, 201, 0.16), inset 0 1px 0 rgba(200, 230, 201, 0.08);
-  /* isolate keeps the fixed dotted-grid layer (z-index 0) behind the rail */
+  color: var(--text-dark);
+  background: linear-gradient(180deg, #fff 0%, #fbfdfb 100%);
+  border-right: 1px solid var(--sa-line);
+  box-shadow: 8px 0 28px rgba(26, 74, 26, 0.035);
   isolation: isolate;
 }
-
 
 .brand-area {
   position: relative;
   display: flex;
   align-items: center;
-  height: 84px;
+  min-height: 92px;
   padding: 0 18px;
-  border-bottom: 1px solid rgba(200, 230, 201, 0.12);
+  border-bottom: 1px solid var(--sa-line);
   overflow: hidden;
 }
 
 .brand-glow {
   position: absolute;
-  top: -50px;
-  right: -40px;
-  width: 130px;
-  height: 130px;
+  top: -62px;
+  right: -28px;
+  width: 150px;
+  height: 150px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(129, 199, 132, 0.28), transparent 70%);
+  background: radial-gradient(circle, rgba(129, 199, 132, 0.2), transparent 70%);
   pointer-events: none;
 }
 
@@ -1855,7 +2249,7 @@ function listEmptyText(kind) {
   font-family: "Hanuman", serif;
   font-size: 15.5px;
   font-weight: 700;
-  color: var(--white);
+  color: var(--green-dark);
   line-height: 1.5;
   /* No ellipsis here: the Khmer name must never be truncated without a tooltip,
      and it fits the 252px rail at this size. */
@@ -1865,12 +2259,18 @@ function listEmptyText(kind) {
    for every super admin) so it deliberately skips the Hanuman line-height room
    and the i18n keys. */
 .brand-role {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 2px 8px;
+  border: 1px solid #f5e1af;
+  border-radius: 999px;
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  font-size: 11px;
+  font-size: 9px;
   font-weight: 700;
-  letter-spacing: 0.6px;
+  letter-spacing: 0.8px;
   text-transform: uppercase;
-  color: var(--amber-soft);
+  color: #8a5b00;
+  background: #fff9e8;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1879,30 +2279,42 @@ function listEmptyText(kind) {
 .nav {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 5px;
   flex: 1;
-  padding: 14px 10px;
+  min-height: 0;
+  padding: 18px 12px;
   overflow-y: auto;
+}
+
+.nav-heading {
+  padding: 0 12px 5px;
+  color: #718273;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
 }
 
 .nav-item {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 10px; /* 18px icon + 10px gap + label, per spec */
-  min-height: 44px;
-  padding: 10px 14px;
-  border: none;
-  border-radius: 10px;
+  gap: 12px;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 12px;
   background: none;
   font-family: inherit;
   font-size: 13.5px;
-  font-weight: 500;
-  color: var(--green-soft);
+  font-weight: 600;
+  color: var(--text-mid);
   text-align: left;
   cursor: pointer;
-  /* 120ms background fade; the icon translate is on the SVG below */
-  transition: background 0.12s var(--sa-ease), color 0.12s var(--sa-ease);
+  transition:
+    background 0.16s var(--sa-ease),
+    border-color 0.16s var(--sa-ease),
+    color 0.16s var(--sa-ease),
+    transform 0.16s var(--sa-ease);
 }
 
 /* Short labels only — truncate instead of wrapping to two lines. The nav item
@@ -1915,26 +2327,28 @@ function listEmptyText(kind) {
 }
 
 .nav-item:hover {
-  background: rgba(200, 230, 201, 0.09);
-  color: var(--white);
+  background: #f3f8f3;
+  border-color: #e4eee3;
+  color: var(--green-dark);
 }
 
-/* Icon nudges 2px right on hover (180ms) — a quiet "this is tappable" cue */
 .nav-item :deep(svg) {
   flex-shrink: 0;
-  transition: transform 0.18s var(--sa-ease), color 0.12s var(--sa-ease);
+  color: #729073;
+  transition: transform 0.16s var(--sa-ease), color 0.16s var(--sa-ease);
 }
 
 .nav-item:hover :deep(svg) {
-  transform: translateX(2px);
+  transform: translateX(1px);
+  color: var(--green-mid);
 }
 
-/* Active item: a 3px green-accent bar on the left edge replaces the old filled
-   pill, so several items can read as "current section" without shouting. */
 .nav-item.active {
-  background: rgba(200, 230, 201, 0.14);
-  color: var(--white);
+  background: linear-gradient(100deg, #eaf5ec 0%, #f5faf5 100%);
+  border-color: #d7e9d8;
+  color: var(--green-dark);
   font-weight: 700;
+  box-shadow: 0 2px 7px rgba(26, 74, 26, 0.05);
 }
 
 .nav-item.active::before {
@@ -1944,13 +2358,13 @@ function listEmptyText(kind) {
   top: 50%;
   transform: translateY(-50%);
   width: 3px;
-  height: 26px;
-  border-radius: 0 3px 3px 0;
-  background: var(--green-accent);
+  height: 24px;
+  border-radius: 0 4px 4px 0;
+  background: var(--green-mid);
 }
 
 .nav-item.active :deep(svg) {
-  color: var(--green-accent);
+  color: var(--green-mid);
 }
 
 .nav-item:focus-visible,
@@ -1966,19 +2380,20 @@ function listEmptyText(kind) {
 .sidebar-footer {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 14px 14px 20px;
-  border-top: 1px solid rgba(200, 230, 201, 0.12);
+  gap: 10px;
+  padding: 14px 14px 18px;
+  border-top: 1px solid var(--sa-line);
+  background: rgba(255, 255, 255, 0.92);
 }
 
 /* Segmented locale control — the active language is visible at a glance */
 .lang-seg {
   display: flex;
-  gap: 4px;
+  gap: 3px;
   padding: 4px;
-  border: 1px solid rgba(200, 230, 201, 0.22);
+  border: 1px solid #e1ebe0;
   border-radius: 12px;
-  background: rgba(0, 0, 0, 0.18);
+  background: #f3f7f2;
 }
 
 .lang-seg-btn {
@@ -1987,7 +2402,7 @@ function listEmptyText(kind) {
   border: none;
   border-radius: 9px;
   background: transparent;
-  color: var(--green-soft);
+  color: #637765;
   font-family: inherit;
   font-size: 12.5px;
   font-weight: 700;
@@ -1997,12 +2412,13 @@ function listEmptyText(kind) {
 }
 
 .lang-seg-btn:hover {
-  color: var(--white);
+  color: var(--green-dark);
 }
 
 .lang-seg-btn.on {
-  background: var(--cream);
+  background: var(--white);
   color: var(--green-dark);
+  box-shadow: 0 1px 4px rgba(26, 74, 26, 0.12);
 }
 
 .logout-link {
@@ -2012,19 +2428,20 @@ function listEmptyText(kind) {
   gap: 8px;
   min-height: 44px;
   padding: 11px 14px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-btn);
-  background: rgba(230, 81, 0, 0.14);
-  color: #ffb98a;
+  border: 1px solid #f2ddd6;
+  border-radius: 12px;
+  background: #fff7f4;
+  color: #ad432b;
   font-family: inherit;
   font-size: 13.5px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.18s var(--sa-ease);
+  transition: background 0.16s var(--sa-ease), border-color 0.16s var(--sa-ease);
 }
 
 .logout-link:hover {
-  background: rgba(230, 81, 0, 0.26);
+  background: #fff0ea;
+  border-color: #edc9bd;
 }
 
 /* ─── MAIN + HEADER ──────────────────────────────────────── */
@@ -2511,6 +2928,99 @@ function listEmptyText(kind) {
   letter-spacing: 0.6px;
   text-transform: uppercase;
   color: var(--green-mid);
+}
+
+.plan-grant-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--sa-line);
+  border-radius: 12px;
+  background: var(--surface-soft);
+}
+
+.plan-current {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--text-mid);
+  font-size: 12px;
+}
+
+.plan-current strong {
+  color: var(--ink);
+  text-align: right;
+}
+
+.plan-grant-help {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.payment-admin-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--sa-line);
+  border-radius: 12px;
+  background: var(--surface-soft);
+}
+
+.payment-admin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.payment-admin-row {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--green-pale);
+}
+
+.payment-admin-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text-dark);
+  font-size: 13px;
+}
+
+.payment-state {
+  flex-shrink: 0;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--text-mid);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.payment-paid {
+  background: var(--green-pale);
+  color: var(--green-dark);
+}
+
+.payment-pending,
+.payment-review {
+  background: #fff3d6;
+  color: #7a4b00;
+}
+
+.payment-failed {
+  background: #fde8e8;
+  color: #8a1c1c;
 }
 
 .field-dl {
@@ -3178,6 +3688,10 @@ function listEmptyText(kind) {
     display: none;
   }
 
+  .nav-heading {
+    display: none;
+  }
+
   .nav-item {
     justify-content: center;
     gap: 0;
@@ -3308,7 +3822,7 @@ function listEmptyText(kind) {
   }
 
   .main :deep(.search-box) {
-    flex: 1 1 100%;
+    flex: 0 0 160px;
   }
 
   .main :deep(.panel-count) {
@@ -3502,5 +4016,96 @@ function listEmptyText(kind) {
   .main :deep(.stat-card:hover) {
     transform: none;
   }
+}
+
+.action-center {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  margin-bottom: 20px;
+  background: linear-gradient(135deg, #fff 0%, #f6faf8 100%);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.035);
+}
+
+.action-center-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.action-center-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.action-center-icon { flex: 0 0 auto; color: var(--teal); }
+
+.action-center-head p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.action-center-head button {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--teal);
+  padding: 7px 10px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.action-center-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.action-card {
+  display: flex;
+  /* min-height: 74px; */
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text-mid);
+  padding: 12px;
+  text-align: left;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.action-card strong {
+  color: var(--ink);
+  font-size: 22px;
+}
+
+.action-card-alert {
+  border-color: #f3d9a1;
+  background: #fffcf4;
+}
+
+.action-card-alert strong { color: #a36408; }
+.action-card:hover { border-color: var(--teal); }
+
+@media (max-width: 760px) {
+  .action-center-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 420px) {
+  .action-center { padding: 14px; }
+  .action-center-grid { grid-template-columns: 1fr; }
 }
 </style>

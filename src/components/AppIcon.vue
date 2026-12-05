@@ -350,6 +350,18 @@
     stroke-linecap="round" stroke-linejoin="round" class="app-icon" :width="size" :height="size">
     <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
   </svg>
+  <svg v-else-if="name === 'headset'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+    stroke-linecap="round" stroke-linejoin="round" class="app-icon" :width="size" :height="size">
+    <path d="M3 14v-3a9 9 0 0 1 18 0v3" />
+    <path d="M3 14h3a2 2 0 0 1 2 2v3H7a4 4 0 0 1-4-4v-1Z" />
+    <path d="M21 14h-3a2 2 0 0 0-2 2v3h1a4 4 0 0 0 4-4v-1Z" />
+  </svg>
+  <svg v-else-if="name === 'life-buoy'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+    stroke-linecap="round" stroke-linejoin="round" class="app-icon" :width="size" :height="size">
+    <circle cx="12" cy="12" r="10" />
+    <circle cx="12" cy="12" r="4" />
+    <path d="m4.93 4.93 4.24 4.24m5.66 5.66 4.24 4.24m0-14.14-4.24 4.24m-5.66 5.66-4.24 4.24" />
+  </svg>
   <svg v-else-if="name === 'clock-check'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
     stroke-linecap="round" stroke-linejoin="round" class="app-icon" :width="size" :height="size">
     <circle cx="12" cy="12" r="10" />
